@@ -61,7 +61,7 @@ export function App() {
   }, [user, q])
 
   useEffect(() => {
-    document.title = (user ? TITLES[tab] + ' · ' : '') + 'Nhạc Cổ Phong'
+    document.title = (user ? TITLES[tab] + ' · ' : '') + 'Bạch Câu Hiên'
   }, [tab, user])
 
   const logout = async () => {

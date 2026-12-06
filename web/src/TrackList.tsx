@@ -1,17 +1,20 @@
 import type { ReactNode } from 'react'
 import { coverUrl, type Track } from './api'
 import { Icon } from './Icons'
+import { BACH_CAU, MOON, PixelSprite, runs } from './Pixel'
 import { RowMenu } from './RowMenu'
 
-// Ảnh mặc định khi bài không có hình bìa: trăng và núi, chỉ dùng màu trong bảng. Vị trí trăng đổi theo id.
+// Ảnh mặc định khi bài không có hình bìa: trăng pixel trên núi. Vị trí trăng đổi theo id.
 function DefaultArt({ id }: { id: number }) {
-  const moonX = [31, 17, 25][id % 3]
+  const moonX = [28, 6, 17][id % 3]
   return (
-    <svg viewBox="0 0 48 48" width="100%" height="100%" aria-hidden="true" focusable="false" preserveAspectRatio="xMidYMid slice">
-      <rect width="48" height="48" fill="#1B2328" />
-      <circle cx={moonX} cy="15" r="6" fill="#EFE3C8" />
-      <path d="M0 36 L12 26 L22 33 L34 24 L48 34 V48H0Z" fill="#4F5D3A" />
-      <path d="M0 42 L16 35 L30 41 L48 36 V48H0Z" fill="#10161A" />
+    <svg viewBox="0 0 40 40" width="100%" height="100%" shapeRendering="crispEdges" aria-hidden="true" focusable="false" preserveAspectRatio="xMidYMid slice">
+      <rect width="40" height="40" fill="#1B2328" />
+      <g transform={`translate(${moonX} 5)`}>
+        {runs(MOON).map((r, i) => <rect key={i} x={r.x} y={r.y} width={r.w} height="1" fill={r.c} />)}
+      </g>
+      <path d="M0 30h4v-3h4v-3h5v3h4v-4h5v4h4v-3h5v3h5v13H0z" fill="#4F5D3A" />
+      <path d="M0 35h6v-2h6v2h7v-3h6v3h7v-2h8v7H0z" fill="#10161A" />
     </svg>
   )
 }
@@ -87,7 +90,7 @@ export function TrackList({ title, tracks, loaded, empty, currentId, onPlay, onC
 export function Empty({ title, text, action, onAction }: { title: string; text: string; action?: string; onAction?: () => void }) {
   return (
     <div className="empty">
-      <span className="cover" style={{ width: 72, height: 72 }}><DefaultArt id={1} /></span>
+      <PixelSprite rows={BACH_CAU} scale={4} className="mascot" />
       <p className="empty-title">{title}</p>
       <p className="muted">{text}</p>
       {action && <button className="btn primary" onClick={onAction}>{action}</button>}

@@ -1,4 +1,4 @@
-# Nhạc Cổ Phong
+# Bạch Câu Hiên
 
 Web nghe nhạc riêng cho bạn bè. React + PHP thuần + MySQL. Thiết kế đầy đủ nằm ở `docs/superpowers/specs/2026-12-07-nhac-co-phong-design.md`.
 

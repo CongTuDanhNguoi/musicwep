@@ -36,17 +36,17 @@ h1, h2, h3, p { margin: 0; }
 
 /* ---------- nền ---------- */
 .bg { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; animation: lit 900ms var(--ease-io) both; }
-.lantern { animation: sway 6s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: 50% 0; }
+.lantern { animation: sway 6s steps(5) infinite alternate; transform-box: fill-box; transform-origin: 50% 0; }
 .glow { animation: breathe 5s var(--ease-io) infinite alternate; }
 .tw { animation: breathe 4s ease-in-out infinite alternate; }
 .halo { transform-box: fill-box; transform-origin: center; animation: moon 9s ease-in-out infinite alternate; }
 .mist { transform-box: fill-box; }
-.mist.a { animation: drift 70s linear infinite alternate; }
-.mist.b { animation: drift 50s linear infinite alternate-reverse; }
+.mist.a { animation: drift 70s steps(40) infinite alternate; }
+.mist.b { animation: drift 50s steps(40) infinite alternate-reverse; }
 @keyframes sway { from { transform: rotate(-2.5deg); } to { transform: rotate(2.5deg); } }
 @keyframes breathe { from { opacity: 0.1; } to { opacity: 0.3; } }
 @keyframes moon { from { opacity: 0.7; transform: scale(1); } to { opacity: 1; transform: scale(1.06); } }
-@keyframes drift { to { transform: translateX(-300px); } }
+@keyframes drift { to { transform: translateX(-40px); } }
 @media (max-width: 600px) { .bg .m3, .bg .extra { display: none; } }
 @media (hidden), (update: slow) { .bg * { animation-play-state: paused; } }
 
@@ -296,3 +296,42 @@ dialog.full { position: fixed; inset: 0; width: 100%; height: 100dvh; margin: 0;
   *, *::before, *::after { animation: none !important; transition-duration: 0.01ms !important; }
   .eq i { transform: scaleY(0.65); }
 }
+
+/* Giao diện pixel: góc vuông, viền cứng, bóng đặc thay bóng mềm, chữ tiêu đề dùng VT323 (có dấu tiếng Việt). */
+.logo, .paper h2, .empty-title, .np-title, .sheet-title, .tagline, .avatar { font-family: 'VT323', 'Be Vietnam Pro', monospace; font-weight: 400; font-style: normal; }
+.logo b { font-size: 2.1rem; letter-spacing: 0.02em; }
+.logo.big b { font-size: clamp(3.2rem, 15vw, 4.6rem); }
+.logo small { letter-spacing: 0.5em; margin-right: -0.5em; }
+.logo i { height: 2px; background: var(--amber); }
+.logo i::after { border-radius: 0; }
+.paper h2 { font-size: 2.2rem; }
+.empty-title { font-size: 1.9rem; }
+.np-title { font-size: 2.1rem; }
+.sheet-title { font-size: 1.9rem; }
+.tagline { font-size: 1.7rem; }
+.avatar { font-size: 1.7rem; }
+
+.avatar, .paper, fieldset, input, select, textarea, .drop, .cover-prev, .btn, .search, .seg, .badge, .more, .cover, .eq i,
+.skel, .ic, .mini-open .cover, .np-cover .cover, dialog.sheet, dialog.modal, .toast, .notice { border-radius: 0; }
+.paper::after { border-radius: 0; transform: none; }
+.paper { box-shadow: -4px 0 0 0 #8d7a55, 4px 0 0 0 #8d7a55, 0 -4px 0 0 #8d7a55, 0 4px 0 0 #8d7a55, 0 12px 0 0 rgba(0, 0, 0, 0.4); }
+.btn { border-width: 2px; box-shadow: 0 3px 0 #8d7a55; }
+.btn.primary { box-shadow: 0 3px 0 #a86f1d; }
+.btn:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 #8d7a55; }
+.search, .seg { border-width: 2px; }
+.cover { box-shadow: 0 0 0 2px #1b2328, 0 0 0 4px rgba(232, 165, 72, 0.4); }
+.np-cover .cover { box-shadow: 0 0 0 4px #1b2328, 0 0 0 6px rgba(232, 165, 72, 0.6); }
+.toast { box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.5); }
+.pixel, .cover svg, .cover img { image-rendering: pixelated; }
+
+/* Linh vật Bạch Câu và chú chó của hắn: nhún nhẹ hai nhịp, tắt khi giảm chuyển động. */
+.mascot { display: block; }
+.mascot-row { display: flex; align-items: flex-end; gap: 10px; }
+.mascot, .mini-open .cover { animation: bob 1.2s steps(2) infinite; }
+.mascot.pup { animation-delay: -0.6s; }
+.mini-open .cover { animation-duration: 800ms; animation-play-state: paused; }
+:root[data-playing] .mini-open .cover { animation-play-state: running; }
+@keyframes bob { 50% { transform: translateY(-3px); } }
+
+/* Bảng hiệu tối sau logo ở màn đăng nhập, để chữ luôn đủ tương phản dù trăng nằm sau. */
+.auth-head { background: rgba(16, 22, 26, 0.88); padding: 16px 20px 14px; margin: 6vh 8px 0; box-shadow: -3px 0 0 0 #8d7a55, 3px 0 0 0 #8d7a55, 0 -3px 0 0 #8d7a55, 0 3px 0 0 #8d7a55; }

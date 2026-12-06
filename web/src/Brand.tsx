@@ -2,9 +2,9 @@
 export function Logo({ big = false }: { big?: boolean }) {
   return (
     <span className={'logo' + (big ? ' big' : '')}>
-      <b>Nhạc</b>
+      <b>Bạch Câu</b>
       <i aria-hidden="true" />
-      <small>CỔ PHONG</small>
+      <small>HIÊN</small>
     </span>
   )
 }

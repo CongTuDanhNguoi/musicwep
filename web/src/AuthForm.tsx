@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { api, errorText, type User } from './api'
 import { Logo } from './Brand'
+import { BACH_CAU, POODLE, PixelSprite } from './Pixel'
 
 export function AuthForm({ onDone }: { onDone: (u: User) => void }) {
   const [mode, setMode] = useState<'login' | 'register'>('login')
@@ -31,6 +32,10 @@ export function AuthForm({ onDone }: { onDone: (u: User) => void }) {
   return (
     <main className="auth enter">
       <div className="auth-head" style={{ ['--i' as string]: 0 }}>
+        <div className="mascot-row">
+          <PixelSprite rows={BACH_CAU} scale={5} className="mascot" label="Bạch Câu, linh vật của app" />
+          <PixelSprite rows={POODLE} scale={4} className="mascot pup" />
+        </div>
         <h1><Logo big /></h1>
         <p className="tagline" style={{ ['--i' as string]: 1 }}>Nghe nhạc dưới ánh trăng</p>
       </div>

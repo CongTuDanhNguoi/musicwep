@@ -1,7 +1,7 @@
-# Nhạc Cổ Phong: bản thiết kế
+# Bạch Câu Hiên (trước đây là Nhạc Cổ Phong): bản thiết kế
 
 Ngày: 2026-12-07. Trạng thái: **chờ duyệt** (chưa viết code, chưa tạo project). Sửa lần 2: đăng bài chỉ gồm mp3 + tiêu đề + hình bìa, bỏ YouTube, chốt hosting H1. Đã dựng xong các giai đoạn 1 đến 4 (xem README); còn thiếu thanh tìm kiếm, xáo trộn/lặp, màn hình trình phát đầy đủ.
-Tên "Nhạc Cổ Phong" chỉ là tên tạm, đổi được (xem mục 12).
+Tên app là "Bạch Câu Hiên", nhà của linh vật Bạch Câu. Tên cũ "Nhạc Cổ Phong" đã bỏ.
 
 ## 1. Mục đích
 
@@ -150,7 +150,7 @@ Chỉ một giao diện tối (không có chế độ sáng). Chữ nhấn hổ 
 **Bố cục điện thoại (chính):**
 ```
 ┌──────────────────────┐
-│ Nhạc Cổ Phong     ⚙ │  đầu trang, chừa vùng tai thỏ
+│ Bạch Câu Hiên      ⚙ │  đầu trang, chừa vùng tai thỏ
 ├──────────────────────┤
 │  (nền đêm + trăng)   │
 │ ┌──────────────────┐ │
