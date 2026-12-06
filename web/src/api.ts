@@ -107,10 +107,17 @@ export const api = {
   adminHideTrack: (id: number, hidden: boolean) => call<{ ok: true }>('/admin/tracks/' + id, json('PATCH', { hidden })),
   adminDeleteTrack: (id: number) => call<{ ok: true }>('/admin/tracks/' + id, { method: 'DELETE' }),
   adminStats: () => call<Stats>('/admin/stats'),
+  uploadAvatar: (file: File) => {
+    const f = new FormData()
+    f.set('avatar', file)
+    return call<{ ok: true }>('/me/avatar', { method: 'POST', body: f })
+  },
 }
 
 export const streamUrl = (id: number) => `/api/tracks/${id}/stream`
 export const coverUrl = (id: number) => `/api/tracks/${id}/cover`
+// v đổi mỗi lần người dùng đổi ảnh, để trình duyệt không dùng ảnh cũ.
+export const avatarUrl = (id: number, v: number) => `/api/users/${id}/avatar?v=${v}`
 
 export const fmtBytes = (n: number) => (n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB')
 

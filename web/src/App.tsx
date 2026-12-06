@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { api, errorText, type Track, type User } from './api'
+import { api, avatarUrl, errorText, type Track, type User } from './api'
 import { Admin } from './Admin'
 import { AuthForm } from './AuthForm'
+import { Avatar } from './Avatar'
 import { Background } from './Background'
 import { Logo } from './Brand'
 import { Sheet, useUi } from './Dialogs'
@@ -32,6 +33,7 @@ export function App() {
   const [shuffle, setShuffle] = useState(false)
   const [repeat, setRepeat] = useState<Repeat>('off')
   const [account, setAccount] = useState(false)
+  const [avatarV, setAvatarV] = useState(0)
   const { toast } = useUi()
   const seq = useRef(0)
 
@@ -131,7 +133,7 @@ export function App() {
         <header className="top enter">
           <Logo />
           <button className="avatar" onClick={() => setAccount(true)} aria-label={`Tài khoản của ${user.display_name}`} aria-haspopup="dialog">
-            {user.display_name.trim().charAt(0).toUpperCase() || '?'}
+            <Avatar key={avatarUrl(user.id, avatarV)} name={user.display_name} src={avatarUrl(user.id, avatarV)} className="avatar-img" />
           </button>
         </header>
 
@@ -214,8 +216,25 @@ export function App() {
 
       <Sheet open={account} onClose={() => setAccount(false)} title="Tài khoản">
         <div className="sheet-body">
+          <Avatar key={avatarUrl(user.id, avatarV)} name={user.display_name} src={avatarUrl(user.id, avatarV)} className="account-avatar" />
           <h3 className="sheet-title">{user.display_name}</h3>
           <p className="muted">@{user.username}</p>
+          <label className="item">
+            Đổi ảnh đại diện
+            <input type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={async (e) => {
+              const f = e.target.files?.[0]
+              e.target.value = ''
+              if (!f) return
+              if (!['image/jpeg', 'image/png', 'image/webp'].includes(f.type)) return toast('Ảnh đại diện phải là jpg, png hoặc webp.')
+              try {
+                await api.uploadAvatar(f)
+                setAvatarV(Date.now())
+                toast('Đã đổi ảnh đại diện.')
+              } catch (err) {
+                toast(errorText(err))
+              }
+            }} />
+          </label>
           {user.is_admin ? <button className="item" onClick={() => { setAccount(false); setTab('admin') }}>Quản trị</button> : null}
           <button className="item danger" onClick={logout}>Đăng xuất</button>
         </div>

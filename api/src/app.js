@@ -7,6 +7,7 @@ import { registerTrackRoutes } from './routes/tracks.js'
 import { registerPlaylistRoutes } from './routes/playlists.js'
 import { registerHistoryRoutes } from './routes/history.js'
 import { registerAdminRoutes } from './routes/admin.js'
+import { registerAvatarRoutes } from './routes/avatar.js'
 
 const CSP = "default-src 'self'; img-src 'self' data:; media-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'"
 
@@ -50,6 +51,7 @@ export async function createApp(cfg) {
   registerPlaylistRoutes(api)
   registerHistoryRoutes(api)
   registerAdminRoutes(api, cfg)
+  registerAvatarRoutes(api, cfg)
   api.use((req, res, next) => next(new ApiError('not_found', 404)))
   app.use('/api', api)
 
