@@ -8,12 +8,14 @@ export function AuthForm({ onDone }: { onDone: (u: User) => void }) {
   const [username, setUsername] = useState('')
   const [display, setDisplay] = useState('')
   const [password, setPassword] = useState('')
+  const [confirm, setConfirm] = useState('')
   const [invite, setInvite] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
+    if (mode === 'register' && password !== confirm) return setError('Hai mật khẩu chưa giống nhau.')
     setBusy(true)
     setError('')
     try {
@@ -57,13 +59,19 @@ export function AuthForm({ onDone }: { onDone: (u: User) => void }) {
         </label>
         {mode === 'register' && (
           <label>
+            Nhập lại mật khẩu
+            <input type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="new-password" required />
+          </label>
+        )}
+        {mode === 'register' && (
+          <label>
             Mã mời <span className="muted">(do người quản lý gửi cho bạn)</span>
             <input value={invite} onChange={(e) => setInvite(e.target.value)} autoCapitalize="characters" required />
           </label>
         )}
         {error && <p className="error" role="alert">{error}</p>}
         <button className="btn primary" disabled={busy}>{mode === 'login' ? 'Đăng nhập' : 'Tạo tài khoản'}</button>
-        <button type="button" className="link" onClick={() => { setMode(mode === 'login' ? 'register' : 'login'); setError('') }}>
+        <button type="button" className="link" onClick={() => { setMode(mode === 'login' ? 'register' : 'login'); setError(''); setConfirm('') }}>
           {mode === 'login' ? 'Có mã mời? Đăng ký' : 'Đã có tài khoản? Đăng nhập'}
         </button>
       </form>
