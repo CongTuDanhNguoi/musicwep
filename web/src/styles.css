@@ -186,6 +186,9 @@ button.link:disabled { opacity: 0.35; }
 /* Tên dài: tối đa 2 dòng trong danh sách, 1 dòng ở thanh mini, phần thừa thành "…". */
 .clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; min-width: 0; overflow-wrap: anywhere; }
 .mini .clamp { -webkit-line-clamp: 1; line-clamp: 1; }
+/* Chữ cân đối: tiêu đề và tên bài chia dòng đều nhau, đoạn văn không để một từ lẻ ở dòng cuối. */
+.name .clamp, .np-title, .paper h2, .sheet-title, .empty-title, .tagline { text-wrap: balance; }
+p, .muted, .error, .notice { text-wrap: pretty; }
 .sub { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .badge { display: inline-flex; align-items: center; gap: 3px; border: 1px solid #b39b6e; border-radius: 10px; padding: 0 7px; font-size: 0.75rem; }
 .actions { display: flex; flex-shrink: 0; flex-wrap: wrap; align-items: center; justify-content: flex-end; }
