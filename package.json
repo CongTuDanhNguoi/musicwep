@@ -1,0 +1,22 @@
+{
+  "name": "bach-cau-hien",
+  "private": true,
+  "version": "0.2.0",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test api/test/",
+    "admin": "node scripts/tao-admin.js",
+    "moi": "node scripts/tao-ma-moi.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "express": "^5.1.0",
+    "multer": "^2.0.2",
+    "mysql2": "^3.26.1",
+    "sharp": "^0.34.2"
+  }
+}

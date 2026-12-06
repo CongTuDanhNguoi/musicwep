@@ -1,0 +1,89 @@
+import { createReadStream, promises as fs } from 'node:fs'
+import { extname } from 'node:path'
+import sharp from 'sharp'
+import { ApiError } from './http.js'
+import { isMp3Head, MAX_AUDIO_BYTES, MAX_COVER_BYTES, MAX_COVER_SIDE } from './validate.js'
+
+// Trả về mã lỗi, hoặc null nếu file là mp3 thật.
+export async function audioError(path, origName, size) {
+  if (!size) return 'audio_empty'
+  if (size > MAX_AUDIO_BYTES) return 'audio_too_large'
+  if (extname(origName).toLowerCase() !== '.mp3') return 'audio_type'
+  const fh = await fs.open(path, 'r')
+  try {
+    const head = Buffer.alloc(4)
+    const { bytesRead } = await fh.read(head, 0, 4, 0)
+    return isMp3Head(head.subarray(0, bytesRead)) ? null : 'audio_type'
+  } finally {
+    await fh.close()
+  }
+}
+
+// Trả về mã lỗi, hoặc null nếu là ảnh jpg/png/webp đủ kích thước.
+export async function coverError(path, size) {
+  if (!size) return 'cover_empty'
+  if (size > MAX_COVER_BYTES) return 'cover_too_large'
+  let meta
+  try {
+    meta = await sharp(path, { limitInputPixels: 50_000_000 }).metadata()
+  } catch {
+    return 'cover_type'
+  }
+  if (!['jpeg', 'png', 'webp'].includes(meta.format)) return 'cover_type'
+  if (meta.width > MAX_COVER_SIDE || meta.height > MAX_COVER_SIDE) return 'cover_too_large'
+  return null
+}
+
+// Vẽ lại thành JPEG vuông 600x600 (cắt giữa): bỏ siêu dữ liệu và mọi thứ lạ nhúng trong ảnh.
+export async function redrawCover(src, dest) {
+  await sharp(src)
+    .resize(600, 600, { fit: 'cover', position: 'centre' })
+    .jpeg({ quality: 85 })
+    .toFile(dest)
+}
+
+// Gửi file có hỗ trợ Range (để tua bài). Chỉ nhận dạng bytes=a-b, bytes=a-, bytes=-n.
+export async function sendRanged(req, res, path, mime, cache) {
+  let stat
+  try {
+    stat = await fs.stat(path)
+  } catch {
+    throw new ApiError('not_found', 404)
+  }
+  if (!stat.isFile()) throw new ApiError('not_found', 404)
+  const size = stat.size
+  let start = 0
+  let end = size - 1
+  let status = 200
+  const range = req.get('range')
+  if (range) {
+    const m = /^bytes=(\d*)-(\d*)$/.exec(range.trim())
+    if (!m || (m[1] === '' && m[2] === '')) {
+      res.set('Content-Range', `bytes */${size}`).status(416).end()
+      return
+    }
+    if (m[1] === '') {
+      start = Math.max(0, size - Number(m[2]))
+    } else {
+      start = Number(m[1])
+      if (m[2] !== '') end = Math.min(end, Number(m[2]))
+    }
+    if (start > end || start >= size) {
+      res.set('Content-Range', `bytes */${size}`).status(416).end()
+      return
+    }
+    status = 206
+    res.set('Content-Range', `bytes ${start}-${end}/${size}`)
+  }
+  res.status(status)
+  res.set({
+    'Content-Type': mime,
+    'Accept-Ranges': 'bytes',
+    'Content-Length': String(end - start + 1),
+    'Cache-Control': cache,
+    'Content-Disposition': 'inline',
+  })
+  const stream = createReadStream(path, { start, end })
+  stream.on('error', () => res.destroy())
+  stream.pipe(res)
+}

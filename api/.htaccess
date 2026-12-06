@@ -1,5 +1,0 @@
-# Dùng khi cả thư mục api/ được chép vào public_html/api/ trên hosting.
-# Mọi yêu cầu đều đi qua public/index.php, nên không ai mở thẳng được src/ hay config.php.
-RewriteEngine On
-RewriteRule ^public/ - [L]
-RewriteRule ^ public/index.php [L]

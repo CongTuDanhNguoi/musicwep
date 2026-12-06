@@ -1,0 +1,66 @@
+import bcrypt from 'bcryptjs'
+import { one, query, tx } from '../db.js'
+import { ApiError, checkAttempts, clearSession, currentUser, recordAttempt, requireUser, setSession } from '../http.js'
+import { validUsername } from '../validate.js'
+
+export function registerAuthRoutes(router) {
+  // Đoán mã mời cũng bị chặn như đoán mật khẩu.
+  router.post('/auth/register', async (req, res) => {
+    const b = req.body ?? {}
+    const username = String(b.username ?? '').trim().toLowerCase()
+    let display = String(b.display_name ?? '').trim()
+    const password = String(b.password ?? '')
+    const invite = String(b.invite ?? '').trim()
+
+    await checkAttempts(req, 'register')
+    if (!validUsername(username)) throw new ApiError('bad_username', 422)
+    if (display === '' || [...display].length > 40) display = username
+    if ([...password].length < 8) throw new ApiError('weak_password', 422)
+
+    const hash = await bcrypt.hash(password, 10)
+    const uid = await tx(async (q) => {
+      const [c] = await q('SELECT id, max_uses, used_count, expires_at, revoked FROM invite_codes WHERE code = ? FOR UPDATE', [invite])
+      const ok = c && !c.revoked && c.used_count < c.max_uses && (c.expires_at === null || new Date(c.expires_at) > new Date())
+      if (!ok) return { bad: true }
+      const [taken] = await q('SELECT 1 FROM users WHERE username = ?', [username])
+      if (taken) return { taken: true }
+      const r = await q('INSERT INTO users (username, display_name, password_hash) VALUES (?, ?, ?)', [username, display, hash])
+      await q('UPDATE invite_codes SET used_count = used_count + 1 WHERE id = ?', [c.id])
+      return { id: Number(r.insertId) }
+    })
+    if (uid.bad) {
+      await recordAttempt(req, 'register')
+      throw new ApiError('invite_invalid', 422)
+    }
+    if (uid.taken) throw new ApiError('username_taken', 422)
+
+    setSession(req, res, uid.id)
+    res.status(201).json(await currentUser(req))
+  })
+
+  router.post('/auth/login', async (req, res) => {
+    const b = req.body ?? {}
+    const username = String(b.username ?? '').trim().toLowerCase()
+    const password = String(b.password ?? '')
+
+    await checkAttempts(req, username)
+    const u = await one('SELECT id, password_hash, is_active FROM users WHERE username = ?', [username])
+    const good = u && u.is_active && (await bcrypt.compare(password, u.password_hash))
+    if (!good) {
+      await recordAttempt(req, username)
+      throw new ApiError('bad_credentials', 401)
+    }
+    setSession(req, res, Number(u.id))
+    await query('UPDATE users SET last_login_at = NOW() WHERE id = ?', [u.id])
+    res.json(await currentUser(req))
+  })
+
+  router.post('/auth/logout', (req, res) => {
+    clearSession(req, res)
+    res.json({ ok: true })
+  })
+
+  router.get('/me', async (req, res) => {
+    res.json(await requireUser(req))
+  })
+}

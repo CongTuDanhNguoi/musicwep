@@ -1,37 +1,41 @@
-// Gom bản build thành thư mục release/public_html để upload lên hosting.
-// Chạy sau `vite build` (xem script "pack" trong web/package.json). Chạy được trên Windows và Linux.
-import { cpSync, existsSync, mkdirSync, rmSync, readdirSync } from 'node:fs'
+// Đóng gói đúng cấu trúc để đưa lên nhánh deploy:
+//   index.html, assets/ (giao diện đã build), server.js, package.json, package-lock.json, api/src/
+// Chạy sau `npm run build` trong web/. Thư mục release/db chứa SQL để import tay, không đưa lên deploy.
+import { cpSync, existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const dist = join(root, 'web', 'dist')
-const api = join(root, 'api')
-const out = join(root, 'release', 'public_html')
+const out = join(root, 'release')
 
-for (const [name, p] of [['web/dist (chưa build?)', dist], ['api', api]]) {
-  if (!existsSync(p)) {
-    console.error(`Thiếu thư mục ${name}: ${p}`)
-    process.exit(1)
-  }
+if (!existsSync(join(dist, 'index.html'))) {
+  console.error('Chưa có web/dist/index.html. Chạy "npm run build" trong thư mục web trước.')
+  process.exit(1)
 }
 
-rmSync(join(root, 'release'), { recursive: true, force: true })
+rmSync(out, { recursive: true, force: true })
 mkdirSync(out, { recursive: true })
+
+// Giao diện: toàn bộ nội dung web/dist nằm ngay gốc.
 cpSync(dist, out, { recursive: true })
 
-// Không đưa test, config thật hay file .env lên hosting.
-const skip = new Set(['tests', 'config.php', '.env'])
-cpSync(api, join(out, 'api'), { recursive: true, filter: (src) => !skip.has(src.split(/[\\/]/).pop()) })
+// Máy chủ: chỉ mã chạy được, không có test.
+for (const f of ['server.js', 'package.json', 'package-lock.json']) {
+  cpSync(join(root, f), join(out, f))
+}
+cpSync(join(root, 'api', 'src'), join(out, 'api', 'src'), {
+  recursive: true,
+  filter: (src) => !src.split(/[\/]/).includes('test'),
+})
 
-// File SQL để import bằng phpMyAdmin, nằm ngoài public_html.
-cpSync(join(root, 'db', 'migrations'), join(root, 'release', 'db'), { recursive: true })
+// SQL để import bằng phpMyAdmin hoặc công cụ MySQL của hosting. Không nằm trong gói deploy.
+cpSync(join(root, 'db', 'migrations'), join(out, 'db'), { recursive: true })
 
-for (const f of ['index.html', '.htaccess', 'api/.htaccess', 'api/public/index.php']) {
+for (const f of ['index.html', 'server.js', 'package.json', 'api/src/app.js', 'api/src/config.js']) {
   if (!existsSync(join(out, f))) {
-    console.error(`Bản đóng gói thiếu ${f}`)
+    console.error(`Gói thiếu ${f}`)
     process.exit(1)
   }
 }
-console.log('Xong. Upload nội dung release/public_html vào public_html của hosting.')
-console.log('Thư mục release/db chứa file SQL để import. Gốc:', readdirSync(out).join(', '))
+console.log('Xong. Gốc gói deploy:', readdirSync(out).join(', '))

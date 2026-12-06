@@ -1,8 +1,8 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
-// Khi dev, /api đi thẳng sang container PHP (docker compose up).
+// Khi dev, /api đi sang máy chủ Node (npm start ở thư mục gốc, cổng 3000).
 export default defineConfig({
   plugins: [react()],
-  server: { proxy: { '/api': 'http://localhost:8080' } },
+  server: { proxy: { '/api': 'http://localhost:3000' } },
 })
