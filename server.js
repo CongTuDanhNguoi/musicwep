@@ -6,6 +6,6 @@ import { initDb } from './api/src/db.js'
 const cfg = loadConfig()
 initDb(cfg.db)
 const app = await createApp(cfg)
-app.listen(cfg.port, () => {
+app.listen(cfg.port, '0.0.0.0', () => {
   console.log(`Bạch Câu Hiên đang chạy ở cổng ${cfg.port}`)
 })
