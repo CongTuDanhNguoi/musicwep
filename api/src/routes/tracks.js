@@ -144,6 +144,37 @@ export function registerTrackRoutes(router, cfg) {
     res.json({ ok: true })
   })
 
+  // Đổi hình bìa của bài đã đăng. Hình cũ bị xóa sau khi hình mới đã ghi xong.
+  const coverUpload = multer({ dest: tmpDir, limits: { files: 1, fields: 2 } }).single('cover')
+  router.post('/tracks/:id/cover', (req, res, next) => {
+    coverUpload(req, res, async (err) => {
+      const c = req.file
+      const cleanup = () => (c ? fs.unlink(c.path).catch(() => {}) : null)
+      try {
+        if (err) throw new ApiError('upload_failed', 400)
+        const u = await requireUser(req)
+        const t = await trackRow(Number(req.params.id))
+        if (Number(t.owner_id) !== u.id || t.deleted_at !== null) throw new ApiError('not_found', 404)
+        if (!c) throw new ApiError('cover_missing', 422)
+        const coverErr = await coverError(c.path, c.size)
+        if (coverErr) throw new ApiError(coverErr, 422)
+
+        const coverDir = join(cfg.storageDir, 'covers')
+        await fs.mkdir(coverDir, { recursive: true })
+        const name = `${randomBytes(16).toString('hex')}.jpg`
+        await redrawCover(c.path, join(coverDir, name))
+        const bytes = (await fs.stat(join(coverDir, name))).size
+        await query('UPDATE tracks SET cover_name = ?, cover_bytes = ? WHERE id = ?', [name, bytes, t.id])
+        if (t.cover_name) await fs.unlink(join(coverDir, t.cover_name)).catch(() => {})
+        await cleanup()
+        res.json({ ok: true })
+      } catch (e) {
+        await cleanup()
+        next(e)
+      }
+    })
+  })
+
   router.delete('/tracks/:id', async (req, res) => {
     const u = await requireUser(req)
     const t = await trackRow(Number(req.params.id))
@@ -162,6 +193,7 @@ export function registerTrackRoutes(router, cfg) {
     const u = await requireUser(req)
     const t = await visibleTrack(Number(req.params.id), u.id)
     if (!t.cover_name) throw new ApiError('not_found', 404)
-    await sendRanged(req, res, join(cfg.storageDir, 'covers', t.cover_name), 'image/jpeg', 'private, max-age=86400')
+    // no-cache: đổi hình xong thì trình duyệt hỏi lại, không giữ hình cũ cả ngày.
+    await sendRanged(req, res, join(cfg.storageDir, 'covers', t.cover_name), 'image/jpeg', 'private, no-cache')
   })
 }

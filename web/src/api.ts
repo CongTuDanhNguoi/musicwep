@@ -82,6 +82,11 @@ export const api = {
   patch: (id: number, b: Partial<Pick<Track, 'title' | 'visibility'>>) =>
     call<{ ok: true }>('/tracks/' + id, json('PATCH', b)),
   remove: (id: number) => call<{ ok: true }>('/tracks/' + id, { method: 'DELETE' }),
+  updateCover: (id: number, file: File) => {
+    const f = new FormData()
+    f.set('cover', file)
+    return call<{ ok: true }>('/tracks/' + id + '/cover', { method: 'POST', body: f })
+  },
   playlists: () => call<PlaylistSummary[]>('/playlists'),
   playlist: (id: number) => call<PlaylistDetail>('/playlists/' + id),
   createPlaylist: (name: string) => call<{ id: number }>('/playlists', json('POST', { name })),

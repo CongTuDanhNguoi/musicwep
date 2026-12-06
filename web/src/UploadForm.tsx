@@ -17,11 +17,13 @@ export function UploadForm({ onDone }: { onDone: () => Promise<void> }) {
   const abort = useRef<(() => void) | null>(null)
   const { toast } = useUi()
 
+  // FileReader (data:) thay vì blob: vì CSP của server chỉ cho phép data: với ảnh.
   useEffect(() => {
     if (!cover) return setPreview('')
-    const url = URL.createObjectURL(cover)
-    setPreview(url)
-    return () => URL.revokeObjectURL(url)
+    const r = new FileReader()
+    r.onload = () => setPreview(String(r.result))
+    r.readAsDataURL(cover)
+    return () => r.abort()
   }, [cover])
 
   // Đang tải lên thì cảnh báo khi người dùng đóng tab.
