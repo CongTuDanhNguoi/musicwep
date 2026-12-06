@@ -1,8 +1,14 @@
 import { createReadStream, promises as fs } from 'node:fs'
 import { extname } from 'node:path'
-import sharp from 'sharp'
 import { ApiError } from './http.js'
 import { isMp3Head, MAX_AUDIO_BYTES, MAX_COVER_BYTES, MAX_COVER_SIDE } from './validate.js'
+
+// Tải sharp khi cần, không tải lúc khởi động: nếu thư viện native lỗi trên hosting thì app vẫn chạy, chỉ upload ảnh bị lỗi.
+let sharpLib = null
+async function loadSharp() {
+  sharpLib ??= (await import('sharp')).default
+  return sharpLib
+}
 
 // Trả về mã lỗi, hoặc null nếu file là mp3 thật.
 export async function audioError(path, origName, size) {
@@ -25,6 +31,7 @@ export async function coverError(path, size) {
   if (size > MAX_COVER_BYTES) return 'cover_too_large'
   let meta
   try {
+    const sharp = await loadSharp()
     meta = await sharp(path, { limitInputPixels: 50_000_000 }).metadata()
   } catch {
     return 'cover_type'
@@ -36,6 +43,7 @@ export async function coverError(path, size) {
 
 // Vẽ lại thành JPEG vuông 600x600 (cắt giữa): bỏ siêu dữ liệu và mọi thứ lạ nhúng trong ảnh.
 export async function redrawCover(src, dest) {
+  const sharp = await loadSharp()
   await sharp(src)
     .resize(600, 600, { fit: 'cover', position: 'centre' })
     .jpeg({ quality: 85 })
