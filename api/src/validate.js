@@ -1,7 +1,4 @@
-export const MAX_AUDIO_BYTES = 20 * 1024 * 1024
-export const MAX_COVER_BYTES = 3 * 1024 * 1024
 export const MAX_COVER_SIDE = 4000
-export const USER_QUOTA_BYTES = 300 * 1024 * 1024
 export const MAX_PLAYLIST_TRACKS = 500
 
 export function validUsername(s) {

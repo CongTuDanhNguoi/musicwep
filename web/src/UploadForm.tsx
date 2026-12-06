@@ -1,9 +1,6 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type DragEvent, type FormEvent } from 'react'
 import { ApiFail, errorText, fmtBytes, uploadTrack } from './api'
 import { useUi } from './Dialogs'
-
-const MAX_AUDIO = 20 * 1024 * 1024
-const MAX_COVER = 3 * 1024 * 1024
 
 export function UploadForm({ onDone }: { onDone: () => Promise<void> }) {
   const [title, setTitle] = useState('')
@@ -41,7 +38,6 @@ export function UploadForm({ onDone }: { onDone: () => Promise<void> }) {
     setAudioErr('')
     if (!f) return
     if (!f.name.toLowerCase().endsWith('.mp3')) return setAudioErr('File này không phải mp3.')
-    if (f.size > MAX_AUDIO) return setAudioErr('File mp3 quá lớn (tối đa 20 MB).')
     setAudio(f)
     if (!title.trim()) setTitle(f.name.replace(/\.mp3$/i, '').replace(/[_]+/g, ' ').trim().slice(0, 120))
   }
@@ -50,9 +46,22 @@ export function UploadForm({ onDone }: { onDone: () => Promise<void> }) {
     setCoverErr('')
     if (!f) return
     if (!['image/jpeg', 'image/png', 'image/webp'].includes(f.type)) return setCoverErr('Hình bìa phải là jpg, png hoặc webp.')
-    if (f.size > MAX_COVER) return setCoverErr('Hình bìa quá lớn (tối đa 3 MB).')
     setCover(f)
   }
+
+  // Kéo thả file vào ô: nhận file đầu tiên, dùng lại đúng hàm kiểm của ô chọn file.
+  const [over, setOver] = useState<'audio' | 'cover' | ''>('')
+  const dropOn = (kind: 'audio' | 'cover') => ({
+    onDragOver: (e: DragEvent) => { e.preventDefault(); setOver(kind) },
+    onDragLeave: () => setOver(''),
+    onDrop: (e: DragEvent) => {
+      e.preventDefault()
+      setOver('')
+      const f = e.dataTransfer.files[0] ?? null
+      if (kind === 'audio') pickAudio(f)
+      else pickCover(f)
+    },
+  })
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
@@ -85,10 +94,10 @@ export function UploadForm({ onDone }: { onDone: () => Promise<void> }) {
       <h2>Đăng bài</h2>
 
       <div className="field">
-        <span className="label">File mp3 (tối đa 20 MB)</span>
-        <label className="drop">
+        <span className="label">File mp3</span>
+        <label className={`drop${over === 'audio' ? ' over' : ''}`} {...dropOn('audio')}>
           <input type="file" accept=".mp3,audio/mpeg" onChange={(e) => pickAudio(e.target.files?.[0] ?? null)} aria-describedby={audioErr ? 'audio-err' : undefined} aria-invalid={!!audioErr} />
-          {audio ? <span><strong>{audio.name}</strong> <span className="muted">{fmtBytes(audio.size)}</span></span> : <span>Chạm để chọn file mp3</span>}
+          {audio ? <span><strong>{audio.name}</strong> <span className="muted">{fmtBytes(audio.size)}</span></span> : <span>Kéo thả hoặc chạm để chọn file mp3</span>}
         </label>
         {audioErr && <p id="audio-err" className="error" role="alert">{audioErr}</p>}
       </div>
@@ -99,8 +108,8 @@ export function UploadForm({ onDone }: { onDone: () => Promise<void> }) {
       </label>
 
       <div className="field">
-        <span className="label">Hình bìa (không bắt buộc, jpg/png/webp, tối đa 3 MB)</span>
-        <div className="cover-pick">
+        <span className="label">Hình bìa (không bắt buộc, jpg/png/webp, kéo thả hoặc chọn)</span>
+        <div className={`cover-pick${over === 'cover' ? ' over' : ''}`} {...dropOn('cover')}>
           {preview && <img className="cover-prev" src={preview} width={96} height={96} alt="Xem trước hình bìa" />}
           <label className="btn">
             {cover ? 'Đổi hình' : 'Chọn hình'}

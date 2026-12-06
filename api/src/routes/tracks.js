@@ -5,7 +5,7 @@ import multer from 'multer'
 import { one, query } from '../db.js'
 import { ApiError, requireUser } from '../http.js'
 import { audioError, coverError, redrawCover, sendRanged } from '../media.js'
-import { MAX_AUDIO_BYTES, MAX_COVER_BYTES, USER_QUOTA_BYTES, validTitle } from '../validate.js'
+import { validTitle } from '../validate.js'
 
 // Quy tắc xem bài: một chỗ duy nhất. Dùng cho stream, cover, playlist và lịch sử.
 export function trackVisible(t, uid) {
@@ -49,7 +49,7 @@ export function registerTrackRoutes(router, cfg) {
   const tmpDir = join(cfg.storageDir, 'tmp')
   const upload = multer({
     dest: tmpDir,
-    limits: { fileSize: MAX_AUDIO_BYTES, files: 2, fields: 10 },
+    limits: { files: 2, fields: 10 },
   }).fields([
     { name: 'audio', maxCount: 1 },
     { name: 'cover', maxCount: 1 },
@@ -78,7 +78,6 @@ export function registerTrackRoutes(router, cfg) {
       const cleanup = () => Promise.all(Object.values(files).flat().map((f) => fs.unlink(f.path).catch(() => {})))
       try {
         if (err) {
-          if (err.code === 'LIMIT_FILE_SIZE') throw new ApiError('audio_too_large', 413)
           throw new ApiError('upload_failed', 400)
         }
         const u = await requireUser(req)
@@ -94,17 +93,8 @@ export function registerTrackRoutes(router, cfg) {
 
         const c = files.cover?.[0]
         if (c) {
-          if (c.size > MAX_COVER_BYTES) throw new ApiError('cover_too_large', 413)
           const coverErr = await coverError(c.path, c.size)
           if (coverErr) throw new ApiError(coverErr, 422)
-        }
-
-        const used = await one(
-          'SELECT COALESCE(SUM(size_bytes + cover_bytes), 0) AS n FROM tracks WHERE owner_id = ? AND deleted_at IS NULL',
-          [u.id],
-        )
-        if (Number(used.n) + a.size + (c ? MAX_COVER_BYTES : 0) > USER_QUOTA_BYTES) {
-          throw new ApiError('quota_exceeded', 413)
         }
 
         const audioDir = join(cfg.storageDir, 'audio')

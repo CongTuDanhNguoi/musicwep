@@ -124,6 +124,7 @@ input[type='range'] { width: 100%; min-height: 44px; accent-color: var(--amber);
 .drop { display: grid; place-items: center; min-height: 88px; border: 2px dashed #8d7a55; border-radius: 6px; text-align: center; padding: 12px; cursor: pointer; transition: background 140ms; }
 .drop input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .drop:focus-within { outline: 3px solid #7a4d0e; outline-offset: 2px; }
+.drop.over, .cover-pick.over { background: #ead3a0; border-style: solid; }
 .cover-pick { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .cover-prev { border-radius: 4px; object-fit: cover; box-shadow: 0 0 0 1px rgba(232, 165, 72, 0.5); }
 .progress { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 10px; }

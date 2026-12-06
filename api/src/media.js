@@ -1,7 +1,7 @@
 import { createReadStream, promises as fs } from 'node:fs'
 import { extname } from 'node:path'
 import { ApiError } from './http.js'
-import { isMp3Head, MAX_AUDIO_BYTES, MAX_COVER_BYTES, MAX_COVER_SIDE } from './validate.js'
+import { isMp3Head, MAX_COVER_SIDE } from './validate.js'
 
 // Tải sharp khi cần, không tải lúc khởi động: nếu thư viện native lỗi trên hosting thì app vẫn chạy, chỉ upload ảnh bị lỗi.
 let sharpLib = null
@@ -13,7 +13,6 @@ async function loadSharp() {
 // Trả về mã lỗi, hoặc null nếu file là mp3 thật.
 export async function audioError(path, origName, size) {
   if (!size) return 'audio_empty'
-  if (size > MAX_AUDIO_BYTES) return 'audio_too_large'
   if (extname(origName).toLowerCase() !== '.mp3') return 'audio_type'
   const fh = await fs.open(path, 'r')
   try {
@@ -28,7 +27,6 @@ export async function audioError(path, origName, size) {
 // Trả về mã lỗi, hoặc null nếu là ảnh jpg/png/webp đủ kích thước.
 export async function coverError(path, size) {
   if (!size) return 'cover_empty'
-  if (size > MAX_COVER_BYTES) return 'cover_too_large'
   let meta
   try {
     const sharp = await loadSharp()
