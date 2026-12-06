@@ -1,0 +1,11 @@
+{
+  "name": "Nhạc Cổ Phong",
+  "short_name": "Cổ Phong",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#10161A",
+  "theme_color": "#10161A",
+  "icons": [
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

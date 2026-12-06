@@ -1,0 +1,132 @@
+export type User = { id: number; username: string; display_name: string; is_admin: number }
+
+export type Track = {
+  id: number
+  title: string
+  visibility: 'private' | 'members'
+  has_cover: boolean
+  created_at: string
+  owner_name: string
+  mine: boolean
+}
+
+export type PlaylistSummary = { id: number; name: string; count: number }
+export type PlaylistItem = { id: number; available: boolean; track: Track | null }
+export type PlaylistDetail = { id: number; name: string; items: PlaylistItem[] }
+export type HistoryItem = { history_id: number; played_at: string; track: Track }
+export type AdminUser = {
+  id: number; username: string; display_name: string; is_admin: boolean; is_active: boolean
+  created_at: string; last_login_at: string | null; track_count: number
+}
+export type AdminInvite = { id: number; code: string; max_uses: number; used_count: number; expires_at: string | null; revoked: boolean }
+export type AdminTrack = { id: number; title: string; visibility: string; owner_name: string; bytes: number; hidden: boolean; created_at: string }
+export type Stats = { users: number; tracks: number; bytes_used: number; warn_bytes: number; over_warning: boolean }
+
+export class ApiFail extends Error {
+  constructor(public code: string, public status: number) {
+    super(code)
+  }
+}
+
+const MESSAGES: Record<string, string> = {
+  unauthorized: 'Bạn cần đăng nhập.',
+  bad_credentials: 'Sai tên đăng nhập hoặc mật khẩu.',
+  too_many_attempts: 'Sai quá nhiều lần. Thử lại sau 15 phút.',
+  bad_username: 'Tên đăng nhập gồm 3 đến 20 ký tự: chữ thường không dấu, số, dấu gạch dưới.',
+  weak_password: 'Mật khẩu cần ít nhất 8 ký tự.',
+  invite_invalid: 'Mã mời không đúng, đã hết hạn hoặc hết lượt.',
+  username_taken: 'Tên đăng nhập này đã có người dùng.',
+  bad_title: 'Tiêu đề cần từ 1 đến 120 ký tự.',
+  rights_required: 'Hãy tích ô xác nhận bạn có quyền đăng bài này.',
+  audio_missing: 'Chưa chọn file mp3.',
+  audio_empty: 'File mp3 trống.',
+  audio_too_large: 'File mp3 quá lớn (tối đa 20 MB).',
+  audio_type: 'File này không phải mp3.',
+  cover_too_large: 'Hình bìa quá lớn (tối đa 3 MB, cạnh dài nhất 4000 px).',
+  cover_type: 'Hình bìa phải là jpg, png hoặc webp.',
+  cover_empty: 'File hình trống.',
+  quota_exceeded: 'Bạn đã dùng hết 300 MB.',
+  bad_name: 'Tên cần từ 1 đến 80 ký tự.',
+  forbidden: 'Bạn không có quyền làm việc này.',
+  cannot_change_self: 'Không đổi được quyền của chính mình.',
+  cancelled: 'Đã hủy tải lên.',
+  not_found: 'Không tìm thấy.',
+  server_error: 'Máy chủ gặp lỗi. Thử lại sau.',
+}
+
+export const errorText = (e: unknown): string =>
+  e instanceof ApiFail ? (MESSAGES[e.code] ?? 'Có lỗi xảy ra.') : 'Không kết nối được máy chủ.'
+
+async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const res = await fetch('/api' + path, {
+    credentials: 'same-origin',
+    ...init,
+    headers: { 'X-Requested-With': 'fetch', ...(init.headers ?? {}) },
+  })
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok) throw new ApiFail((data as { error?: string }).error ?? 'server_error', res.status)
+  return data as T
+}
+
+const json = (method: string, body: unknown): RequestInit => ({
+  method,
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify(body),
+})
+
+export const api = {
+  me: () => call<User>('/me'),
+  login: (username: string, password: string) => call<User>('/auth/login', json('POST', { username, password })),
+  register: (b: { username: string; display_name: string; password: string; invite: string }) =>
+    call<User>('/auth/register', json('POST', b)),
+  logout: () => call<{ ok: true }>('/auth/logout', { method: 'POST' }),
+  tracks: (q = '') => call<Track[]>('/tracks' + (q ? '?q=' + encodeURIComponent(q) : '')),
+  patch: (id: number, b: Partial<Pick<Track, 'title' | 'visibility'>>) =>
+    call<{ ok: true }>('/tracks/' + id, json('PATCH', b)),
+  remove: (id: number) => call<{ ok: true }>('/tracks/' + id, { method: 'DELETE' }),
+  playlists: () => call<PlaylistSummary[]>('/playlists'),
+  playlist: (id: number) => call<PlaylistDetail>('/playlists/' + id),
+  createPlaylist: (name: string) => call<{ id: number }>('/playlists', json('POST', { name })),
+  renamePlaylist: (id: number, name: string) => call<{ ok: true }>('/playlists/' + id, json('PATCH', { name })),
+  deletePlaylist: (id: number) => call<{ ok: true }>('/playlists/' + id, { method: 'DELETE' }),
+  setPlaylistTracks: (id: number, ids: number[]) => call<{ ok: true }>(`/playlists/${id}/tracks`, json('PUT', { track_ids: ids })),
+  history: () => call<HistoryItem[]>('/history'),
+  addHistory: (trackId: number) => call<{ ok: true }>('/history', json('POST', { track_id: trackId })),
+  deleteHistory: (id: number) => call<{ ok: true }>('/history/' + id, { method: 'DELETE' }),
+  clearHistory: () => call<{ ok: true }>('/history', { method: 'DELETE' }),
+  adminUsers: () => call<AdminUser[]>('/admin/users'),
+  adminPatchUser: (id: number, b: { is_active?: boolean; is_admin?: boolean; reset_password?: boolean }) =>
+    call<{ ok: true; temp_password?: string }>('/admin/users/' + id, json('PATCH', b)),
+  adminInvites: () => call<AdminInvite[]>('/admin/invites'),
+  adminCreateInvite: (max_uses: number, days: number) => call<{ code: string }>('/admin/invites', json('POST', { max_uses, days })),
+  adminRevokeInvite: (id: number) => call<{ ok: true }>('/admin/invites/' + id, { method: 'DELETE' }),
+  adminTracks: () => call<AdminTrack[]>('/admin/tracks'),
+  adminHideTrack: (id: number, hidden: boolean) => call<{ ok: true }>('/admin/tracks/' + id, json('PATCH', { hidden })),
+  adminDeleteTrack: (id: number) => call<{ ok: true }>('/admin/tracks/' + id, { method: 'DELETE' }),
+  adminStats: () => call<Stats>('/admin/stats'),
+}
+
+export const streamUrl = (id: number) => `/api/tracks/${id}/stream`
+export const coverUrl = (id: number) => `/api/tracks/${id}/cover`
+
+export const fmtBytes = (n: number) => (n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB')
+
+// Upload cần báo tiến độ nên dùng XMLHttpRequest (fetch chưa có sự kiện tiến độ gửi lên).
+export function uploadTrack(form: FormData, onProgress: (ratio: number) => void): { promise: Promise<{ id: number }>; abort: () => void } {
+  const xhr = new XMLHttpRequest()
+  const promise = new Promise<{ id: number }>((resolve, reject) => {
+    xhr.open('POST', '/api/tracks/upload')
+    xhr.setRequestHeader('X-Requested-With', 'fetch')
+    xhr.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(e.loaded / e.total) }
+    xhr.onload = () => {
+      let data: { id?: number; error?: string } = {}
+      try { data = JSON.parse(xhr.responseText) } catch { /* giữ rỗng */ }
+      if (xhr.status >= 200 && xhr.status < 300 && typeof data.id === 'number') resolve({ id: data.id })
+      else reject(new ApiFail(data.error ?? 'server_error', xhr.status))
+    }
+    xhr.onerror = () => reject(new TypeError('network'))
+    xhr.onabort = () => reject(new ApiFail('cancelled', 0))
+    xhr.send(form)
+  })
+  return { promise, abort: () => xhr.abort() }
+}
