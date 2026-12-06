@@ -187,7 +187,7 @@ export function App() {
               }}
             />
           )}
-          {tab === 'admin' && user.is_admin ? <Admin /> : null}
+          {tab === 'admin' && user.is_admin ? <Admin onClose={() => setTab('explore')} /> : null}
         </main>
 
         <Player

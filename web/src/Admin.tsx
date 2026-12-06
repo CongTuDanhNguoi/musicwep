@@ -1,15 +1,19 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useUi } from './Dialogs'
+import { Icon } from './Icons'
 import { api, errorText, fmtBytes, type AdminInvite, type AdminTrack, type AdminUser, type Stats } from './api'
 
 type Section = 'users' | 'invites' | 'tracks' | 'stats'
 
-export function Admin() {
+export function Admin({ onClose }: { onClose: () => void }) {
   const [sec, setSec] = useState<Section>('users')
   const labels: [Section, string][] = [['users', 'Thành viên'], ['invites', 'Mã mời'], ['tracks', 'Bài hát'], ['stats', 'Thống kê']]
   return (
     <section className="paper">
-      <h2>Quản trị</h2>
+      <div className="admin-head">
+        <h2>Quản trị</h2>
+        <button className="ic" onClick={onClose} aria-label="Thoát chế độ quản trị"><Icon.Close /></button>
+      </div>
       <div className="seg" role="tablist">
         {labels.map(([k, l]) => (
           <button key={k} role="tab" aria-selected={sec === k} className={sec === k ? 'on' : ''} onClick={() => setSec(k)}>{l}</button>
@@ -81,9 +85,36 @@ function Users() {
 
 function Invites() {
   const { data, error, setError, load } = useLoad<AdminInvite[]>(api.adminInvites)
+  const { toast } = useUi()
   const [uses, setUses] = useState(1)
   const [days, setDays] = useState(7)
   const [fresh, setFresh] = useState('')
+  const [copied, setCopied] = useState(false)
+
+  // Báo "Đã sao chép" trong 2 giây; nếu trình duyệt không cho ghi clipboard thì báo để chép tay.
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(fresh)
+      flashCopied()
+    } catch {
+      // Trình duyệt chặn Clipboard API: dùng cách cũ qua ô ẩn.
+      const ta = document.createElement('textarea')
+      ta.value = fresh
+      ta.setAttribute('readonly', '')
+      ta.style.position = 'fixed'
+      ta.style.opacity = '0'
+      document.body.appendChild(ta)
+      ta.select()
+      const ok = document.execCommand('copy')
+      document.body.removeChild(ta)
+      if (ok) flashCopied()
+      else toast('Không sao chép được. Hãy chọn mã và sao chép tay.')
+    }
+  }
+  const flashCopied = () => {
+    setCopied(true)
+    setTimeout(() => setCopied(false), 2000)
+  }
   return (
     <>
       <form className="inline-form" onSubmit={async (e) => {
@@ -97,7 +128,7 @@ function Invites() {
       {fresh && (
         <p className="notice" role="status">
           Mã mới: <strong>{fresh}</strong>{' '}
-          <button className="link" onClick={() => navigator.clipboard?.writeText(fresh)}>Sao chép</button>
+          <button className="link" onClick={copy}>{copied ? 'Đã sao chép' : 'Sao chép'}</button>
         </p>
       )}
       {error && <p className="error" role="alert">{error}</p>}
