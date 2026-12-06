@@ -76,9 +76,17 @@ h1, h2, h3, p { margin: 0; }
 .top { display: flex; justify-content: space-between; align-items: center; min-height: 64px; }
 .main { display: grid; gap: 14px; outline: none; }
 .boot { display: grid; place-items: center; min-height: 100dvh; }
-.avatar-img, .account-avatar { display: block; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
-.account-avatar { width: 96px; height: 96px; margin-bottom: 12px; border: 2px solid var(--moss); }
-.avatar-fallback { display: grid; place-items: center; width: 100%; height: 100%; border-radius: 50%; }
+.avatar-img, .account-avatar { display: block; object-fit: cover; }
+.avatar-img { width: 100%; height: 100%; }
+.account-avatar { width: 72px; height: 72px; flex: none; border: 2px solid var(--ink); }
+.avatar-fallback { display: grid; place-items: center; background: var(--ink); color: var(--amber); font-family: 'VT323', monospace; font-size: 2.8rem; line-height: 1; }
+.avatar-fallback.avatar-img { font-size: 1.7rem; }
+.account-head { display: flex; align-items: center; gap: 16px; padding-bottom: 16px; }
+.account-who { min-width: 0; }
+.account-who .sheet-title { overflow-wrap: anywhere; }
+.account-who .muted { margin: 2px 0 0; }
+.item.link { cursor: pointer; }
+.item.link::after { content: '›'; font-size: 1.6rem; line-height: 1; color: var(--muted-on-paper); }
 .avatar {
   width: 44px; height: 44px; border-radius: 50%;
   background: var(--raised); color: var(--amber);

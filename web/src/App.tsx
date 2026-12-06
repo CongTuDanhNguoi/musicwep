@@ -216,10 +216,14 @@ export function App() {
 
       <Sheet open={account} onClose={() => setAccount(false)} title="Tài khoản">
         <div className="sheet-body">
-          <Avatar key={avatarUrl(user.id, avatarV)} name={user.display_name} src={avatarUrl(user.id, avatarV)} className="account-avatar" />
-          <h3 className="sheet-title">{user.display_name}</h3>
-          <p className="muted">@{user.username}</p>
-          <label className="item">
+          <div className="account-head">
+            <Avatar key={avatarUrl(user.id, avatarV)} name={user.display_name} src={avatarUrl(user.id, avatarV)} className="account-avatar" />
+            <div className="account-who">
+              <h3 className="sheet-title">{user.display_name}</h3>
+              <p className="muted">@{user.username}{user.is_admin ? ' · Quản trị viên' : ''}</p>
+            </div>
+          </div>
+          <label className="item link">
             Đổi ảnh đại diện
             <input type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={async (e) => {
               const f = e.target.files?.[0]
@@ -235,7 +239,7 @@ export function App() {
               }
             }} />
           </label>
-          {user.is_admin ? <button className="item" onClick={() => { setAccount(false); setTab('admin') }}>Quản trị</button> : null}
+          {user.is_admin ? <button className="item link" onClick={() => { setAccount(false); setTab('admin') }}>Quản trị</button> : null}
           <button className="item danger" onClick={logout}>Đăng xuất</button>
         </div>
       </Sheet>
