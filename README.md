@@ -64,3 +64,19 @@ PHP cần các phần mở rộng `pdo_mysql`, `gd` (có WebP), `fileinfo`.
 ## Sao lưu
 
 `tools/backup.sh` dump MySQL và nén `storage/audio`, `storage/covers`, giữ 7 bản. Đặt `STORAGE_DIR`, `DB_USER`, `DB_PASS`, `DB_NAME` rồi chạy bằng cron mỗi đêm. Nó chỉ chép trong cùng hosting, nên mỗi tuần hãy tải một bản về máy, và thử khôi phục một lần trước khi mở cho bạn bè.
+
+## Đưa lên hosting (PHP + MySQL)
+
+1. Đóng gói: `cd web`, chạy `npm install` rồi `npm run pack`. Kết quả nằm ở `release/`:
+   `public_html/` (giao diện + `api/`) và `db/` (file SQL).
+2. Trong hPanel, tạo một database MySQL. Ghi lại tên database, user, mật khẩu.
+3. Vào phpMyAdmin, import lần lượt `release/db/001_init.sql` rồi `002_playlists_history.sql`.
+4. Upload nội dung `release/public_html` vào `public_html` của hosting (File Manager hoặc FTP).
+5. Tạo thư mục lưu file **ngoài** `public_html`, ví dụ `/home/uXXXX/storage`.
+6. Trong `public_html/api`, chép `config.example.php` thành `config.php` và điền thông tin ở bước 2 và 5.
+   Không đưa `config.php` lên git.
+7. Trong hPanel, mục cấu hình PHP: bật HTTPS, đặt `upload_max_filesize` và `post_max_size` từ 25M, bảo đảm có `gd` (WebP) và `fileinfo`.
+8. Tạo tài khoản admin đầu tiên: chạy `php tools/tao-admin.php` bằng SSH, hoặc tạo bản ghi trực tiếp trong phpMyAdmin.
+9. Kiểm tra: mở `https://tên-miền/api/me` (phải trả JSON, không phải trang trắng) rồi đăng nhập thử.
+
+Giới hạn: `api/.htaccess` chưa được thử trên Apache thật. Nếu `/api/me` báo lỗi 404 của hosting, gửi lại nội dung lỗi để chỉnh.
