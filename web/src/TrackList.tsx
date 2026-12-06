@@ -37,7 +37,7 @@ export function TrackRow({ track, now, onPlay }: { track: Track; now: boolean; o
     <button className={'row' + (now ? ' now' : '')} onClick={onPlay} aria-current={now ? 'true' : undefined} aria-label={`Phát ${track.title}, ${track.owner_name}${now ? ', đang phát' : ''}`}>
       <Cover track={track} />
       <span className="meta">
-        <span className="name">{track.title}{now && <Eq />}</span>
+        <span className="name"><span className="clamp" title={track.title}>{track.title}</span>{now && <Eq />}</span>
         <span className="muted sub">
           {track.owner_name}
           {track.mine && (track.visibility === 'private' ? <span className="badge"><Icon.Lock /> Riêng tư</span> : <span className="badge">Công khai</span>)}

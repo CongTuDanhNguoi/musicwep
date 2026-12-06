@@ -148,8 +148,8 @@ export function Player(p: Props) {
           <button className="mini-open" onClick={() => setOpen(true)} aria-label={`Mở trình phát: ${track.title}`}>
             <Cover track={track} size={44} />
             <span className="meta">
-              <span className="name">{track.title}</span>
-              <span className="muted">{track.owner_name}</span>
+              <span className="name"><span className="clamp">{track.title}</span></span>
+              <span className="muted clamp">{track.owner_name}</span>
             </span>
           </button>
           <button className="ic play" onClick={toggle} aria-label={playing ? 'Tạm dừng' : 'Phát'}><PlayPause playing={playing} /></button>
