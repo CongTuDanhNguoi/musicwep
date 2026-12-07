@@ -4,7 +4,7 @@ import { Logo } from './Brand'
 import { Boy, GateScene } from './GateScene'
 
 // Link Facebook của chủ nhà, hiện cho khách chưa có thư mời.
-const FB_LINK = ''
+const FB_LINK = 'https://www.facebook.com/nguyen.vo.thanh.bao'
 // Nhớ tên đã vào lần trước trên máy này, để người quen khỏi gõ lại.
 const LAST_NAME = 'ncp-name'
 
