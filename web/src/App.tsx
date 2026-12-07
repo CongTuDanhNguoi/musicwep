@@ -200,6 +200,9 @@ export function App() {
       <div className="app">
         <header className="top enter">
           <Logo />
+          <button className="home-btn" onClick={() => { setTab('library'); setSub('books') }} aria-label="Mở Thư phòng" title="Thư phòng">
+            <svg viewBox="0 0 16 16" width="28" height="28" shape-rendering="crispEdges" aria-hidden="true"><path d="M8 2 L15 8 H13 V14 H9.5 V10.5 H6.5 V14 H3 V8 H1 Z" fill="currentColor" /></svg>
+          </button>
           <button className="avatar" onClick={() => setAccount(true)} aria-label={`Tài khoản của ${user.display_name}`} aria-haspopup="dialog">
             <Avatar key={avatarUrl(user.id, avatarV)} name={user.display_name} src={avatarUrl(user.id, avatarV)} className="avatar-img" />
           </button>

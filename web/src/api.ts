@@ -24,10 +24,13 @@ export type Stats = { users: number; tracks: number; bytes_used: number; warn_by
 
 // Thư phòng (sách nói)
 export type Genre = { id: number; name: string; count: number }
-export type BookSummary = { id: number; name: string; genre_id: number | null; count: number }
+export type BookSummary = { id: number; name: string; genre_id: number | null; visibility: 'private' | 'members'; count: number; owner_name?: string }
 export type BookProgress = { track_id: number; position_sec: number; speed: number; updated_at: string }
 export type BookItem = { id: number; available: boolean; track: Track | null }
-export type BookDetail = { id: number; name: string; genre_id: number | null; items: BookItem[]; progress: BookProgress | null }
+export type BookDetail = {
+  id: number; name: string; genre_id: number | null; visibility: 'private' | 'members'
+  owner_name: string; mine: boolean; items: BookItem[]; progress: BookProgress | null
+}
 
 export class ApiFail extends Error {
   constructor(public code: string, public status: number) {
@@ -127,6 +130,8 @@ export const api = {
   books: () => call<BookSummary[]>('/books'),
   createBook: (name: string, genre_id: number | null) => call<{ id: number }>('/books', json('POST', { name, genre_id })),
   book: (id: number) => call<BookDetail>('/books/' + id),
+  sharedBooks: () => call<BookSummary[]>('/books/shared'),
+  setBookVisibility: (id: number, visibility: 'private' | 'members') => call<{ ok: true }>('/books/' + id, json('PATCH', { visibility })),
   saveBookProgress: (id: number, b: { track_id: number; position_sec: number; speed: number }) =>
     call<{ ok: true; updated_at: string }>(`/books/${id}/progress`, json('PUT', b)),
 }
