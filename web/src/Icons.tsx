@@ -18,5 +18,9 @@ export const Icon = {
   More: () => base(<><circle cx="12" cy="5" r="1.6" fill="currentColor" /><circle cx="12" cy="12" r="1.6" fill="currentColor" /><circle cx="12" cy="19" r="1.6" fill="currentColor" /></>),
   Search: () => base(<><circle cx="11" cy="11" r="7" /><path d="m21 21-4.3-4.3" /></>, 20),
   Close: () => base(<path d="M6 6l12 12M18 6 6 18" />, 18),
+  Plus: () => base(<path d="M12 5v14M5 12h14" />, 20),
+  Queue: () => base(<><path d="M3 6h13M3 12h13M3 18h7" /><path d="m15 15 6 3.5-6 3.5z" fill="currentColor" /></>),
+  Grip: () => base(<><circle cx="9" cy="6" r="1.5" fill="currentColor" stroke="none" /><circle cx="15" cy="6" r="1.5" fill="currentColor" stroke="none" /><circle cx="9" cy="12" r="1.5" fill="currentColor" stroke="none" /><circle cx="15" cy="12" r="1.5" fill="currentColor" stroke="none" /><circle cx="9" cy="18" r="1.5" fill="currentColor" stroke="none" /><circle cx="15" cy="18" r="1.5" fill="currentColor" stroke="none" /></>, 20),
+  Top: () => base(<path d="M6 4h12M12 20V8m-5 5 5-5 5 5" />, 20),
   Lock: () => base(<><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></>, 13),
 }

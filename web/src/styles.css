@@ -263,19 +263,19 @@ p, .muted, .error, .notice { text-wrap: pretty; }
 .np-ctrl { display: flex; align-items: center; justify-content: space-between; width: 100%; max-width: 360px; }
 .np-extra .link { color: var(--paper); }
 .np-extra .link[aria-pressed='true'] { color: var(--amber); }
-.queue { width: 100%; max-height: 38dvh; overflow: auto; overscroll-behavior: contain; text-align: left; }
+.queue { width: 100%; max-height: 62dvh; overflow: auto; overscroll-behavior: contain; text-align: left; position: relative; }
 .queue ol { list-style: none; margin: 0; padding: 0; }
-.queue h4 { display: flex; justify-content: space-between; align-items: center; margin: 14px 0 4px; font-size: 0.78rem; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted-on-dark); }
-.queue li { display: flex; align-items: center; border-top: 1px solid rgba(201, 189, 159, 0.2); }
+.queue h4 { display: flex; justify-content: space-between; align-items: center; margin: 14px 0 4px; font-size: 0.82rem; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted-on-paper); }
+.queue li { display: flex; align-items: center; border-top: 1px solid rgba(139, 120, 80, 0.4); background: var(--paper); }
 .queue li.done { opacity: 0.55; }
-.queue .q-main { flex: 1; min-width: 0; min-height: 44px; display: flex; align-items: center; gap: 10px; background: none; border: 0; color: var(--paper); text-align: left; }
-.queue li.now .q-main { color: var(--amber); font-weight: 600; }
+.queue .q-main { flex: 1; min-width: 0; min-height: 48px; display: flex; align-items: center; gap: 10px; background: none; border: 0; color: var(--ink); text-align: left; font-weight: 600; }
+.queue li.now .q-main { color: #7a4400; }
 .queue .q-n { min-width: 1.6em; text-align: right; }
 .queue .q-t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.queue .q-btn { flex: none; width: 40px; min-height: 44px; display: grid; place-items: center; color: var(--muted-on-dark); }
-.queue .q-btn:disabled { opacity: 0.25; }
-.queue .q-up svg { transform: rotate(180deg); }
-.queue .link { color: var(--amber); letter-spacing: 0; text-transform: none; min-height: 32px; }
+.queue .q-btn { flex: none; width: 44px; min-height: 48px; display: grid; place-items: center; color: #5a4630; background: none; border: 0; }
+.queue .q-grip { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.queue .q-grip:active { cursor: grabbing; }
+.queue .link { min-height: 44px; padding: 0 4px; letter-spacing: 0; text-transform: none; color: #7a4400; }
 
 /* ---------- thanh điều hướng ---------- */
 .tabs {
@@ -367,3 +367,9 @@ dialog.full { position: fixed; inset: 0; width: 100%; height: 100dvh; margin: 0;
 
 /* Bảng hiệu tối sau logo ở màn đăng nhập, để chữ luôn đủ tương phản dù trăng nằm sau. */
 .auth-head { background: rgba(16, 22, 26, 0.88); padding: 16px 20px 14px; margin: 6vh 8px 0; box-shadow: -3px 0 0 0 #8d7a55, 3px 0 0 0 #8d7a55, 0 -3px 0 0 #8d7a55, 0 3px 0 0 #8d7a55; }
+
+/* Nút hàng đợi ở thanh mini: có số bài còn lại. */
+.q-open { position: relative; }
+.q-count { position: absolute; top: 4px; right: 2px; min-width: 18px; height: 18px; padding: 0 4px; display: grid; place-items: center; background: var(--amber); color: #1b2328; font-size: 0.7rem; font-weight: 700; line-height: 1; }
+.toast .link { margin-left: 12px; min-height: 44px; padding: 0 6px; font-weight: 600; }
+.toast { pointer-events: auto; }

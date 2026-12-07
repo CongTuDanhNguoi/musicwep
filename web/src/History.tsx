@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, errorText, type HistoryItem, type Track } from './api'
 import { useUi } from './Dialogs'
-import { Empty, Skeleton, TrackRow } from './TrackList'
+import { Empty, QuickAdd, Skeleton, TrackRow } from './TrackList'
 
 type Props = { currentId: number | null; onPlay: (list: Track[], i: number) => void }
 
@@ -42,6 +42,7 @@ export function History({ currentId, onPlay }: Props) {
         {items?.map((h, i) => (
           <li key={h.history_id}>
             <TrackRow track={h.track} now={h.track.id === currentId} onPlay={() => onPlay(tracks, i)} />
+            <QuickAdd track={h.track} />
             <span className="actions">
               <span className="muted">{h.played_at.slice(0, 16).replace('T', ' ')}</span>
               <button className="link danger" onClick={() => act(() => api.deleteHistory(h.history_id))} aria-label={`Xóa dòng ${h.track.title}`}>Xóa</button>

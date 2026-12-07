@@ -25,7 +25,7 @@ describe('hàng đợi', () => {
   })
 })
 
-import { clearUpNext, insertNext, jumpTo, moveManual, removeAt, startQueue, takeUpNext } from './queue'
+import { clearUpNext, emptyQueue, goBack, insertMany, insertNext, jumpTo, moveManual, promote, prune, removeAt, reorderManual, startQueue, takeUpNext } from './queue'
 
 const T = (id: number) => ({ id })
 const ids = (s: { list: { id: number }[] }) => s.list.map((x) => x.id)
@@ -34,7 +34,7 @@ describe('hàng đợi tự chèn', () => {
   const base = startQueue([T(1), T(2), T(3), T(4)], 0)
 
   it('chưa phát gì thì bắt đầu phát bài đó', () => {
-    const s = insertNext({ list: [], index: -1, upNext: 0 }, T(9), true)
+    const s = insertNext(emptyQueue<{ id: number }>(), T(9), true)
     expect(ids(s)).toEqual([9])
     expect(s.index).toBe(0)
   })
@@ -72,5 +72,48 @@ describe('hàng đợi tự chèn', () => {
     expect(takeUpNext(s)?.index).toBe(1)
     expect(takeUpNext(takeUpNext(s)!)).toBeNull()
     expect(jumpTo(s, 3).upNext).toBe(0)
+  })
+})
+
+describe('hàng đợi nâng cao', () => {
+  const base = startQueue([T(1), T(2), T(3), T(4), T(5)], 0)
+
+  it('Bài trước quay lại đúng bài vừa nghe, kể cả khi nhảy xa (xáo trộn)', () => {
+    const s = jumpTo(jumpTo(base, 3), 1) // 1 -> 4 -> 2
+    const b1 = goBack(s)!
+    expect(b1.list[b1.index].id).toBe(4)
+    const b2 = goBack(b1)!
+    expect(b2.list[b2.index].id).toBe(1)
+    expect(goBack(b2)).toBeNull()
+  })
+  it('Bài trước khôi phục khối tự chèn', () => {
+    const s = takeUpNext(insertNext(insertNext(base, T(7), false), T(8), false))! // đang ở 7, còn 8
+    const b = goBack(s)!
+    expect(b.list[b.index].id).toBe(1)
+    expect(b.upNext).toBe(2)
+  })
+  it('dọn bài không còn khả dụng, giữ đúng chỉ số', () => {
+    const s = insertNext(startQueue([T(1), T(2), T(3), T(4)], 2), T(9), true) // 1 2 3 9 4
+    const p = prune(s, (t) => t.id !== 2 && t.id !== 9)
+    expect(ids(p)).toEqual([1, 3, 4])
+    expect(p.index).toBe(1)
+    expect(p.upNext).toBe(0)
+  })
+  it('đưa bài từ danh sách lên ngay sau bài đang phát', () => {
+    const s = promote(base, 4)
+    expect(ids(s)).toEqual([1, 5, 2, 3, 4])
+    expect(s.upNext).toBe(1)
+    expect(promote(s, 1)).toBe(s) // đã ở khối tự chèn
+  })
+  it('kéo thả: dời bài trong khối, ra ngoài khối thì giữ nguyên', () => {
+    const s = insertMany(base, [T(7), T(8), T(9)], false) // 1 7 8 9 2 ..
+    expect(ids(reorderManual(s, 3, 1)).slice(0, 4)).toEqual([1, 9, 7, 8])
+    expect(reorderManual(s, 3, 5)).toBe(s)
+  })
+  it('chèn cả playlist giữ thứ tự, và bắt đầu phát khi chưa có gì', () => {
+    expect(ids(insertMany(base, [T(7), T(8)], true)).slice(0, 3)).toEqual([1, 7, 8])
+    const e = insertMany(emptyQueue<{ id: number }>(), [T(7), T(8)], true)
+    expect(ids(e)).toEqual([7, 8])
+    expect(e.index).toBe(0)
   })
 })

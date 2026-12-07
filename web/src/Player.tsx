@@ -19,8 +19,11 @@ type Props = {
   upNext: number
   onJump: (i: number) => void
   onRemove: (i: number) => void
-  onMove: (i: number, dir: -1 | 1) => void
+  onReorder: (from: number, to: number) => void
+  onPromote: (i: number) => void
   onClearUp: () => void
+  hold: boolean // vừa khôi phục hàng đợi sau khi tải lại trang: chưa tự phát
+  onPlayed: () => void
   onShuffle: () => void
   onRepeat: () => void
 }
@@ -44,7 +47,7 @@ export function Player(p: Props) {
   const [pos, setPos] = useState(0)
   const [dur, setDur] = useState(0)
   const [open, setOpen] = useState(false)
-  const [showQueue, setShowQueue] = useState(false)
+  const [queueOpen, setQueueOpen] = useState(false)
   const logged = useRef(false) // đã ghi lịch sử cho lần phát này chưa
   const retryAt = useRef(0)
   const latest = useRef(p)
@@ -53,10 +56,10 @@ export function Player(p: Props) {
   // Hẹn giờ tắt: tắt sau N phút (mốc thời gian) hoặc khi hết bài đang phát.
   const [sleepOpen, setSleepOpen] = useState(false)
   const [sleepAt, setSleepAt] = useState<number | null>(null)
-  const [sleepEnd, setSleepEnd] = useState(false)
+  const [sleepEnd, setSleepEnd] = useState<number | null>(null) // id bài mà hẹn giờ sẽ dừng ở cuối
   const [now, setNow] = useState(Date.now())
   const sleepRef = useRef({ at: null as number | null, end: false, toast })
-  sleepRef.current = { at: sleepAt, end: sleepEnd, toast }
+  sleepRef.current = { at: sleepAt, end: sleepEnd !== null, toast }
 
   // Đổi bài thì tự phát. Thẻ <audio> luôn nằm ngoài vùng đổi trang và ngoài hộp thoại nên không bị ngắt.
   useEffect(() => {
@@ -72,10 +75,11 @@ export function Player(p: Props) {
       return
     }
     a.src = streamUrl(track.id)
+    setSleepEnd((id) => (id === track.id ? id : null))
     logged.current = false
     retryAt.current = 0
     setPos(0)
-    a.play().catch(() => setPlaying(false))
+    if (!latest.current.hold) a.play().catch(() => setPlaying(false))
     if ('mediaSession' in navigator) {
       navigator.mediaSession.metadata = new MediaMetadata({
         title: track.title,
@@ -94,7 +98,7 @@ export function Player(p: Props) {
   const stopBySleep = () => {
     audio.current?.pause()
     setSleepAt(null)
-    setSleepEnd(false)
+    setSleepEnd(null)
     sleepRef.current.toast('Đã tắt nhạc theo hẹn giờ.')
   }
   const checkSleep = () => {
@@ -109,20 +113,20 @@ export function Player(p: Props) {
 
   const setTimer = (minutes: number) => {
     setNow(Date.now())
-    setSleepEnd(false)
+    setSleepEnd(null)
     setSleepAt(Date.now() + minutes * 60000)
     setSleepOpen(false)
     toast(`Sẽ tắt nhạc sau ${minutes} phút.`)
   }
   const setTimerEnd = () => {
     setSleepAt(null)
-    setSleepEnd(true)
+    setSleepEnd(track?.id ?? null)
     setSleepOpen(false)
     toast('Sẽ tắt nhạc khi hết bài này.')
   }
   const clearTimer = () => {
     setSleepAt(null)
-    setSleepEnd(false)
+    setSleepEnd(null)
     setSleepOpen(false)
     toast('Đã tắt hẹn giờ.')
   }
@@ -167,7 +171,7 @@ export function Player(p: Props) {
 
   const ended = () => {
     const a = audio.current
-    if (sleepEnd) {
+    if (sleepEnd !== null && sleepEnd === track?.id) {
       stopBySleep()
       return
     }
@@ -190,7 +194,7 @@ export function Player(p: Props) {
     <>
       <audio
         ref={audio}
-        onPlay={() => { setPlaying(true); if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'playing' }}
+        onPlay={() => { setPlaying(true); latest.current.onPlayed(); if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'playing' }}
         onPause={() => { setPlaying(false); if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'paused' }}
         onTimeUpdate={(e) => onTime(e.currentTarget)}
         onLoadedMetadata={(e) => setDur(e.currentTarget.duration)}
@@ -205,6 +209,10 @@ export function Player(p: Props) {
               <span className="name"><span className="clamp">{track.title}</span></span>
               <span className="muted clamp">{track.owner_name}</span>
             </span>
+          </button>
+          <button className="ic q-open" onClick={() => setQueueOpen(true)} aria-label={`Hàng đợi, còn ${Math.max(0, p.queue.length - p.index - 1)} bài`}>
+            <Icon.Queue />
+            {p.queue.length - p.index - 1 > 0 && <span className="q-count">{Math.min(99, p.queue.length - p.index - 1)}</span>}
           </button>
           <button className="ic play" onClick={toggle} aria-label={playing ? 'Tạm dừng' : 'Phát'}><PlayPause playing={playing} /></button>
           <button className="ic" onClick={p.onNext} disabled={!p.canNext} aria-label="Bài sau"><Icon.Next /></button>
@@ -244,18 +252,22 @@ export function Player(p: Props) {
               </button>
             </div>
             <div className="np-extra">
-              <button className="link" aria-expanded={showQueue} onClick={() => setShowQueue(!showQueue)}>
+              <button className="link" aria-haspopup="dialog" onClick={() => setQueueOpen(true)}>
                 Hàng đợi ({p.queue.length})
               </button>
-              <button className="link" aria-pressed={sleepAt !== null || sleepEnd} onClick={() => setSleepOpen(true)}>
-                Hẹn giờ{sleepAt !== null ? ` · ${fmt(sleepLeft)}` : sleepEnd ? ' · hết bài' : ''}
+              <button className="link" aria-pressed={sleepAt !== null || sleepEnd === track.id} onClick={() => setSleepOpen(true)}>
+                Hẹn giờ{sleepAt !== null ? ` · ${fmt(sleepLeft)}` : sleepEnd === track.id ? ' · hết bài' : ''}
               </button>
             </div>
-            {showQueue && (
-              <Queue list={p.queue} index={p.index} upNext={p.upNext} onJump={p.onJump} onRemove={p.onRemove} onMove={p.onMove} onClearUp={p.onClearUp} />
-            )}
           </div>
         )}
+      </Sheet>
+
+      <Sheet open={queueOpen} onClose={() => setQueueOpen(false)} title="Hàng đợi">
+        <div className="sheet-body">
+          <h3 className="sheet-title">Hàng đợi</h3>
+          <Queue list={p.queue} index={p.index} upNext={p.upNext} onJump={p.onJump} onRemove={p.onRemove} onReorder={p.onReorder} onPromote={p.onPromote} onClearUp={p.onClearUp} />
+        </div>
       </Sheet>
 
       <Sheet open={sleepOpen} onClose={() => setSleepOpen(false)} title="Hẹn giờ tắt nhạc">
@@ -268,7 +280,7 @@ export function Player(p: Props) {
             ))}
           </div>
           <button className="item" onClick={setTimerEnd}>Khi hết bài này</button>
-          {(sleepAt !== null || sleepEnd) && <button className="item danger" onClick={clearTimer}>Tắt hẹn giờ</button>}
+          {(sleepAt !== null || sleepEnd !== null) && <button className="item danger" onClick={clearTimer}>Tắt hẹn giờ</button>}
         </div>
       </Sheet>
     </>

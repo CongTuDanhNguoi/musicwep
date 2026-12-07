@@ -11,7 +11,7 @@ import { Icon } from './Icons'
 import { Playlists } from './Playlists'
 import { QueueCtx } from './QueueCtx'
 import { Player } from './Player'
-import { clearUpNext, emptyQueue, insertNext, jumpTo, moveManual, nextIndex, nextRepeat, prevIndex, removeAt, startQueue, takeUpNext, type QueueState, type Repeat } from './queue'
+import { clearUpNext, emptyQueue, goBack, insertMany, insertNext, jumpTo, nextIndex, nextRepeat, promote, prune, removeAt, reorderManual, startQueue, takeUpNext, type QueueState, type Repeat } from './queue'
 import { Empty, TrackList } from './TrackList'
 import { UploadForm } from './UploadForm'
 
@@ -33,6 +33,8 @@ export function App() {
   const { list: queue, index, upNext } = qs
   const [shuffle, setShuffle] = useState(false)
   const [repeat, setRepeat] = useState<Repeat>('off')
+  const [hold, setHold] = useState(false) // hàng đợi vừa khôi phục sau khi tải lại: chưa tự phát
+  const [hydrated, setHydrated] = useState(false)
   const [account, setAccount] = useState(false)
   const [avatarV, setAvatarV] = useState(0)
   const { toast } = useUi()
@@ -69,6 +71,7 @@ export function App() {
 
   const logout = async () => {
     await api.logout().catch(() => {})
+    if (user) localStorage.removeItem(`ncp.queue.${user.id}`)
     setAccount(false)
     setUser(null)
     setTracks([])
@@ -78,36 +81,85 @@ export function App() {
     setQ('')
   }
 
-  const play = (list: Track[], i: number) => setQs(startQueue(list, i))
-
-  const addNext = (t: Track, front: boolean) => {
-    setQs(insertNext(qs, t, front))
-    if (index >= 0) toast(front ? `Phát tiếp theo: ${t.title}` : 'Đã thêm vào hàng đợi.')
+  const play = (list: Track[], i: number) => {
+    setHold(false)
+    setQs(startQueue(list, i))
   }
 
-  // Bài vừa bị xóa hoặc đổi sang riêng tư mà đang phát thì dừng và bỏ hàng đợi.
+  // Bỏ khỏi hàng đợi mọi bài không còn xem được (đã xóa, đã chuyển riêng tư); bài đang phát mất thì dừng hẳn.
+  const refreshAvailable = async (known?: Track[]) => {
+    try {
+      const ids = new Set((known ?? (await api.tracks(''))).map((t) => t.id))
+      setQs((s) => {
+        const cur = s.list[s.index]
+        if (cur && !ids.has(cur.id)) return emptyQueue()
+        return prune(s, (t) => ids.has(t.id))
+      })
+    } catch { /* mất mạng: giữ nguyên, bài hỏng sẽ tự bị bỏ qua khi phát */ }
+  }
+
+  // Khôi phục hàng đợi đã lưu cho tài khoản này (một lần sau khi đăng nhập); không tự phát.
+  useEffect(() => {
+    if (!user || hydrated) return
+    try {
+      const d = JSON.parse(localStorage.getItem(`ncp.queue.${user.id}`) ?? 'null')
+      if (d && Array.isArray(d.list) && d.list[d.index]) {
+        setQs({ list: d.list, index: d.index, upNext: Number(d.upNext) || 0, trail: Array.isArray(d.trail) ? d.trail : [] })
+        setShuffle(!!d.shuffle)
+        setRepeat(d.repeat === 'all' || d.repeat === 'one' ? d.repeat : 'off')
+        setHold(true)
+        void refreshAvailable()
+      }
+    } catch { /* dữ liệu hỏng: bỏ qua */ }
+    setHydrated(true)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user])
+
+  useEffect(() => {
+    if (!user || !hydrated) return
+    const key = `ncp.queue.${user.id}`
+    try {
+      if (qs.list.length === 0) localStorage.removeItem(key)
+      else localStorage.setItem(key, JSON.stringify({ ...qs, shuffle, repeat }))
+    } catch { /* hết chỗ lưu: bỏ qua */ }
+  }, [qs, shuffle, repeat, user, hydrated])
+
+  // Mọi thao tác sửa hàng đợi đều cho phép hoàn tác trong vài giây.
+  const edit = (next: QueueState<Track>, msg: string) => {
+    const before = qs
+    if (!before.list[before.index]) setHold(false)
+    setQs(next)
+    toast(msg, { label: 'Hoàn tác', run: () => setQs(before) })
+  }
+  const addNext = (t: Track, front: boolean) =>
+    edit(insertNext(qs, t, front), front ? `Phát tiếp theo: ${t.title}` : `Đã thêm vào hàng đợi: ${t.title}`)
+  const addMany = (ts: Track[], front: boolean) =>
+    edit(insertMany(qs, ts, front), front ? `Phát tiếp theo: ${ts.length} bài` : `Đã thêm ${ts.length} bài vào hàng đợi`)
+
+  // Bài vừa bị xóa hoặc đổi sang riêng tư thì dọn khỏi hàng đợi; đang phát thì dừng.
   const afterChange = async () => {
     try {
       const fresh = await api.tracks(q.trim())
       setTracks(fresh)
-      const playing = queue[index]
-      if (playing && !fresh.some((t) => t.id === playing.id)) {
-        setQs(emptyQueue())
-      }
+      await refreshAvailable(q.trim() === '' ? fresh : undefined)
     } catch (e) {
       toast(errorText(e))
     }
   }
 
   const goNext = () => {
+    setHold(false)
     const taken = takeUpNext(qs)
     if (taken) return setQs(taken)
     const n = nextIndex(queue.length, index, shuffle, repeat)
     if (n !== null) setQs(jumpTo(qs, n))
   }
   const goPrev = () => {
-    const n = prevIndex(index)
-    if (n !== null) setQs(jumpTo(qs, n))
+    const b = goBack(qs)
+    if (b) {
+      setHold(false)
+      setQs(b)
+    }
   }
 
   if (!ready) return <><Background /><div className="boot"><Logo big /></div></>
@@ -130,7 +182,7 @@ export function App() {
   const noResult = <Empty title={`Không thấy bài nào cho "${q.trim()}"`} text="Thử từ khóa khác." action="Xóa tìm kiếm" onAction={() => setQ('')} />
 
   return (
-    <QueueCtx.Provider value={{ playNext: (t) => addNext(t, true), enqueue: (t) => addNext(t, false) }}>
+    <QueueCtx.Provider value={{ playNext: (t) => addNext(t, true), enqueue: (t) => addNext(t, false), playNextAll: (ts) => addMany(ts, true), enqueueAll: (ts) => addMany(ts, false) }}>
       <Background />
       <div className="app">
         <header className="top enter">
@@ -199,15 +251,18 @@ export function App() {
           index={index}
           repeat={repeat}
           shuffle={shuffle}
-          canPrev={index > 0}
+          canPrev={qs.trail.length > 0 || index > 0}
           canNext={upNext > 0 || nextIndex(queue.length, index, shuffle, repeat, () => 0) !== null}
           onPrev={goPrev}
           onNext={goNext}
           upNext={upNext}
-          onJump={(i) => setQs(jumpTo(qs, i))}
-          onRemove={(i) => setQs(removeAt(qs, i))}
-          onMove={(i, d) => setQs(moveManual(qs, i, d))}
-          onClearUp={() => setQs(clearUpNext(qs))}
+          onJump={(i) => { setHold(false); setQs(jumpTo(qs, i)) }}
+          onRemove={(i) => edit(removeAt(qs, i), `Đã bỏ "${qs.list[i]?.title ?? ''}" khỏi hàng đợi.`)}
+          onReorder={(from, to) => setQs(reorderManual(qs, from, to))}
+          onPromote={(i) => edit(promote(qs, i), `Phát tiếp theo: ${qs.list[i]?.title ?? ''}`)}
+          onClearUp={() => edit(clearUpNext(qs), 'Đã xóa các bài tự chèn.')}
+          hold={hold}
+          onPlayed={() => setHold(false)}
           onShuffle={() => setShuffle(!shuffle)}
           onRepeat={() => setRepeat(nextRepeat(repeat))}
         />

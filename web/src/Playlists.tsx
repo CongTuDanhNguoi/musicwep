@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { api, errorText, type PlaylistDetail, type PlaylistSummary, type Track } from './api'
 import { useUi } from './Dialogs'
-import { Empty, Skeleton, TrackRow } from './TrackList'
+import { useQueue } from './QueueCtx'
+import { Empty, QuickAdd, Skeleton, TrackRow } from './TrackList'
 
 type Props = { currentId: number | null; onPlay: (list: Track[], i: number) => void }
 
@@ -63,6 +64,7 @@ export function Playlists({ currentId, onPlay }: Props) {
 function PlaylistView({ id, currentId, onPlay, onBack }: { id: number; currentId: number | null; onPlay: Props['onPlay']; onBack: () => void }) {
   const [pl, setPl] = useState<PlaylistDetail | null>(null)
   const { confirm, prompt, toast } = useUi()
+  const queue = useQueue()
 
   const load = useCallback(async () => {
     try {
@@ -98,6 +100,8 @@ function PlaylistView({ id, currentId, onPlay, onBack }: { id: number; currentId
       <p className="muted">{pl.items.length} bài</p>
       <div className="btn-row">
         {playable.length > 0 && <button className="btn primary" onClick={() => onPlay(playable, 0)}>Phát tất cả</button>}
+        {playable.length > 0 && <button className="btn" onClick={() => queue.playNextAll(playable)}>Phát tiếp theo</button>}
+        {playable.length > 0 && <button className="btn" onClick={() => queue.enqueueAll(playable)}>Thêm vào hàng đợi</button>}
         <button className="btn" onClick={async () => {
           const n = await prompt({ title: 'Đổi tên playlist', ok: 'Lưu', input: { label: 'Tên mới', value: pl.name } })
           if (!n) return
@@ -117,6 +121,7 @@ function PlaylistView({ id, currentId, onPlay, onBack }: { id: number; currentId
             ) : (
               <span className="row unavailable"><span className="meta"><span className="name">Bài không còn khả dụng</span></span></span>
             )}
+            {it.track && <QuickAdd track={it.track} />}
             <span className="actions">
               <button className="link" disabled={i === 0} onClick={() => move(i, -1)} aria-label="Đưa lên">↑</button>
               <button className="link" disabled={i === pl.items.length - 1} onClick={() => move(i, 1)} aria-label="Đưa xuống">↓</button>

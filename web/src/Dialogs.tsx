@@ -4,7 +4,7 @@ type Ask = { title: string; body?: string; ok: string; danger?: boolean; input?:
 type UiApi = {
   confirm: (o: Omit<Ask, 'input'>) => Promise<boolean>
   prompt: (o: Ask & { input: { label: string; value: string } }) => Promise<string | null>
-  toast: (message: string) => void
+  toast: (message: string, action?: { label: string; run: () => void }) => void
 }
 
 const Ui = createContext<UiApi>(null!)
@@ -31,17 +31,17 @@ export function Sheet({ open, onClose, title, variant = 'sheet', children }: { o
 export function UiProvider({ children }: { children: ReactNode }) {
   const [ask, setAsk] = useState<{ o: Ask; res: (v: boolean | string | null) => void } | null>(null)
   const [value, setValue] = useState('')
-  const [toasts, setToasts] = useState<{ id: number; msg: string }[]>([])
+  const [toasts, setToasts] = useState<{ id: number; msg: string; action?: { label: string; run: () => void } }[]>([])
 
   const confirm = useCallback((o: Omit<Ask, 'input'>) => new Promise<boolean>((res) => setAsk({ o, res: res as (v: boolean | string | null) => void })), [])
   const prompt = useCallback((o: Ask & { input: { label: string; value: string } }) => {
     setValue(o.input.value)
     return new Promise<string | null>((res) => setAsk({ o, res: res as (v: boolean | string | null) => void }))
   }, [])
-  const toast = useCallback((msg: string) => {
+  const toast = useCallback((msg: string, action?: { label: string; run: () => void }) => {
     const id = Date.now() + Math.random()
-    setToasts((t) => [...t, { id, msg }])
-    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 4000)
+    setToasts((t) => [...t, { id, msg, action }])
+    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), action ? 6000 : 4000)
   }, [])
 
   const close = (v: boolean | string | null) => {
@@ -73,7 +73,14 @@ export function UiProvider({ children }: { children: ReactNode }) {
         )}
       </Sheet>
       <div className="toasts" role="status" aria-live="polite">
-        {toasts.map((t) => <p key={t.id} className="toast">{t.msg}</p>)}
+        {toasts.map((t) => (
+          <p key={t.id} className="toast">
+            {t.msg}
+            {t.action && (
+              <button className="link" onClick={() => { t.action!.run(); setToasts((x) => x.filter((y) => y.id !== t.id)) }}>{t.action.label}</button>
+            )}
+          </p>
+        ))}
       </div>
     </Ui.Provider>
   )

@@ -2,7 +2,14 @@ import type { ReactNode } from 'react'
 import { coverUrl, type Track } from './api'
 import { Icon } from './Icons'
 import { BACH_CAU, MOON, PixelSprite, runs } from './Pixel'
+import { useQueue } from './QueueCtx'
 import { RowMenu } from './RowMenu'
+
+// Nút "+" cuối dòng: thêm bài vào hàng đợi bằng một lần bấm.
+export function QuickAdd({ track }: { track: Track }) {
+  const { enqueue } = useQueue()
+  return <button className="more" onClick={() => enqueue(track)} aria-label={`Thêm "${track.title}" vào hàng đợi`}><Icon.Plus /></button>
+}
 
 // Ảnh mặc định khi bài không có hình bìa: trăng pixel trên núi. Vị trí trăng đổi theo id.
 function DefaultArt({ id }: { id: number }) {
@@ -78,6 +85,7 @@ export function TrackList({ title, tracks, loaded, empty, currentId, onPlay, onC
           {tracks.map((t, i) => (
             <li key={t.id} className={t.id === currentId ? 'now' : ''}>
               <TrackRow track={t} now={t.id === currentId} onPlay={() => onPlay(i)} />
+              <QuickAdd track={t} />
               <RowMenu track={t} onChanged={onChanged} />
             </li>
           ))}
