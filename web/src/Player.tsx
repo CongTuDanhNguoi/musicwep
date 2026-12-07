@@ -3,6 +3,7 @@ import { api, coverUrl, streamUrl, type Track } from './api'
 import { Sheet, useUi } from './Dialogs'
 import { Icon } from './Icons'
 import type { Repeat } from './queue'
+import { Queue } from './QueuePanel'
 import { Cover } from './TrackList'
 
 type Props = {
@@ -18,6 +19,8 @@ type Props = {
   upNext: number
   onJump: (i: number) => void
   onRemove: (i: number) => void
+  onMove: (i: number, dir: -1 | 1) => void
+  onClearUp: () => void
   onShuffle: () => void
   onRepeat: () => void
 }
@@ -249,17 +252,7 @@ export function Player(p: Props) {
               </button>
             </div>
             {showQueue && (
-              <ol className="queue">
-                {p.queue.map((t, i) => (
-                  <li key={`${i}-${t.id}`}>
-                    <button className={i === p.index ? 'now' : ''} aria-current={i === p.index ? 'true' : undefined} onClick={() => p.onJump(i)}>
-                      <span className="muted">{i + 1}</span> {t.title}
-                      {i > p.index && i <= p.index + p.upNext && <span className="badge">Tiếp theo</span>}
-                    </button>
-                    {i !== p.index && <button className="ic q-remove" onClick={() => p.onRemove(i)} aria-label={`Bỏ "${t.title}" khỏi hàng đợi`}><Icon.Close /></button>}
-                  </li>
-                ))}
-              </ol>
+              <Queue list={p.queue} index={p.index} upNext={p.upNext} onJump={p.onJump} onRemove={p.onRemove} onMove={p.onMove} onClearUp={p.onClearUp} />
             )}
           </div>
         )}

@@ -24,3 +24,53 @@ describe('hàng đợi', () => {
     expect(nextRepeat('one')).toBe('off')
   })
 })
+
+import { clearUpNext, insertNext, jumpTo, moveManual, removeAt, startQueue, takeUpNext } from './queue'
+
+const T = (id: number) => ({ id })
+const ids = (s: { list: { id: number }[] }) => s.list.map((x) => x.id)
+
+describe('hàng đợi tự chèn', () => {
+  const base = startQueue([T(1), T(2), T(3), T(4)], 0)
+
+  it('chưa phát gì thì bắt đầu phát bài đó', () => {
+    const s = insertNext({ list: [], index: -1, upNext: 0 }, T(9), true)
+    expect(ids(s)).toEqual([9])
+    expect(s.index).toBe(0)
+  })
+  it('Phát tiếp theo: chèn ngay sau bài hiện tại, bài sau chen lên trước', () => {
+    const s = insertNext(insertNext(base, T(7), true), T(8), true)
+    expect(ids(s)).toEqual([1, 8, 7, 2, 3, 4])
+    expect(s.upNext).toBe(2)
+  })
+  it('Thêm vào hàng đợi: nối sau các bài đã tự chèn', () => {
+    const s = insertNext(insertNext(base, T(7), false), T(8), false)
+    expect(ids(s)).toEqual([1, 7, 8, 2, 3, 4])
+  })
+  it('bài đã có trong khối tự chèn thì dời chỗ, không nhân đôi', () => {
+    const s = insertNext(insertNext(insertNext(base, T(7), false), T(8), false), T(7), false)
+    expect(ids(s)).toEqual([1, 8, 7, 2, 3, 4])
+    expect(s.upNext).toBe(2)
+  })
+  it('bỏ bài: chỉ số và khối tự chèn tự điều chỉnh', () => {
+    const s = insertNext(insertNext(startQueue([T(1), T(2), T(3)], 1), T(7), true), T(8), true) // 1 2 8 7 3
+    expect(ids(removeAt(s, 0))).toEqual([2, 8, 7, 3])
+    expect(removeAt(s, 0).index).toBe(0)
+    expect(removeAt(s, 2).upNext).toBe(1)
+    expect(removeAt(s, 4).upNext).toBe(2)
+    expect(removeAt(s, 1)).toBe(s) // không bỏ bài đang phát
+  })
+  it('đổi thứ tự chỉ trong khối tự chèn', () => {
+    const s = insertNext(insertNext(base, T(7), false), T(8), false) // 1 7 8 2 3 4
+    expect(ids(moveManual(s, 2, -1))).toEqual([1, 8, 7, 2, 3, 4])
+    expect(moveManual(s, 2, 1)).toBe(s)
+    expect(moveManual(s, 1, -1)).toBe(s)
+  })
+  it('xóa khối tự chèn và đi qua từng bài', () => {
+    const s = insertNext(base, T(7), true)
+    expect(ids(clearUpNext(s))).toEqual([1, 2, 3, 4])
+    expect(takeUpNext(s)?.index).toBe(1)
+    expect(takeUpNext(takeUpNext(s)!)).toBeNull()
+    expect(jumpTo(s, 3).upNext).toBe(0)
+  })
+})

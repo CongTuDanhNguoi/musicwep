@@ -11,7 +11,7 @@ import { Icon } from './Icons'
 import { Playlists } from './Playlists'
 import { QueueCtx } from './QueueCtx'
 import { Player } from './Player'
-import { nextIndex, nextRepeat, prevIndex, type Repeat } from './queue'
+import { clearUpNext, emptyQueue, insertNext, jumpTo, moveManual, nextIndex, nextRepeat, prevIndex, removeAt, startQueue, takeUpNext, type QueueState, type Repeat } from './queue'
 import { Empty, TrackList } from './TrackList'
 import { UploadForm } from './UploadForm'
 
@@ -29,9 +29,8 @@ export function App() {
   const [q, setQ] = useState('')
   const [tab, setTab] = useState<Tab>('explore')
   const [sub, setSub] = useState<Sub>('tracks')
-  const [queue, setQueue] = useState<Track[]>([])
-  const [index, setIndex] = useState(-1)
-  const [upNext, setUpNext] = useState(0) // số bài người dùng tự chèn, nằm ngay sau bài đang phát
+  const [qs, setQs] = useState<QueueState<Track>>(emptyQueue)
+  const { list: queue, index, upNext } = qs
   const [shuffle, setShuffle] = useState(false)
   const [repeat, setRepeat] = useState<Repeat>('off')
   const [account, setAccount] = useState(false)
@@ -74,32 +73,16 @@ export function App() {
     setUser(null)
     setTracks([])
     setLoaded(false)
-    setQueue([])
-    setIndex(-1)
+    setQs(emptyQueue())
     setTab('explore')
     setQ('')
   }
 
-  const play = (list: Track[], i: number) => {
-    setQueue(list)
-    setIndex(i)
-    setUpNext(0)
-  }
+  const play = (list: Track[], i: number) => setQs(startQueue(list, i))
 
-  // front: chèn ngay sau bài đang phát; ngược lại nối sau các bài đã tự chèn trước đó.
-  const insertNext = (t: Track, front: boolean) => {
-    if (index < 0 || !queue[index]) return play([t], 0)
-    const at = index + 1 + (front ? 0 : upNext)
-    setQueue([...queue.slice(0, at), t, ...queue.slice(at)])
-    setUpNext(upNext + 1)
-    toast(front ? `Phát tiếp theo: ${t.title}` : 'Đã thêm vào hàng đợi.')
-  }
-
-  const removeAt = (i: number) => {
-    if (i === index) return
-    setQueue(queue.filter((_, k) => k !== i))
-    if (i < index) setIndex(index - 1)
-    else if (i <= index + upNext) setUpNext(upNext - 1)
+  const addNext = (t: Track, front: boolean) => {
+    setQs(insertNext(qs, t, front))
+    if (index >= 0) toast(front ? `Phát tiếp theo: ${t.title}` : 'Đã thêm vào hàng đợi.')
   }
 
   // Bài vừa bị xóa hoặc đổi sang riêng tư mà đang phát thì dừng và bỏ hàng đợi.
@@ -109,8 +92,7 @@ export function App() {
       setTracks(fresh)
       const playing = queue[index]
       if (playing && !fresh.some((t) => t.id === playing.id)) {
-        setQueue([])
-        setIndex(-1)
+        setQs(emptyQueue())
       }
     } catch (e) {
       toast(errorText(e))
@@ -118,20 +100,14 @@ export function App() {
   }
 
   const goNext = () => {
-    if (upNext > 0) {
-      setIndex(index + 1)
-      setUpNext(upNext - 1)
-      return
-    }
+    const taken = takeUpNext(qs)
+    if (taken) return setQs(taken)
     const n = nextIndex(queue.length, index, shuffle, repeat)
-    if (n !== null) setIndex(n)
+    if (n !== null) setQs(jumpTo(qs, n))
   }
   const goPrev = () => {
     const n = prevIndex(index)
-    if (n !== null) {
-      setIndex(n)
-      setUpNext(0)
-    }
+    if (n !== null) setQs(jumpTo(qs, n))
   }
 
   if (!ready) return <><Background /><div className="boot"><Logo big /></div></>
@@ -154,7 +130,7 @@ export function App() {
   const noResult = <Empty title={`Không thấy bài nào cho "${q.trim()}"`} text="Thử từ khóa khác." action="Xóa tìm kiếm" onAction={() => setQ('')} />
 
   return (
-    <QueueCtx.Provider value={{ playNext: (t) => insertNext(t, true), enqueue: (t) => insertNext(t, false) }}>
+    <QueueCtx.Provider value={{ playNext: (t) => addNext(t, true), enqueue: (t) => addNext(t, false) }}>
       <Background />
       <div className="app">
         <header className="top enter">
@@ -228,8 +204,10 @@ export function App() {
           onPrev={goPrev}
           onNext={goNext}
           upNext={upNext}
-          onJump={(i) => { setIndex(i); setUpNext(0) }}
-          onRemove={removeAt}
+          onJump={(i) => setQs(jumpTo(qs, i))}
+          onRemove={(i) => setQs(removeAt(qs, i))}
+          onMove={(i, d) => setQs(moveManual(qs, i, d))}
+          onClearUp={() => setQs(clearUpNext(qs))}
           onShuffle={() => setShuffle(!shuffle)}
           onRepeat={() => setRepeat(nextRepeat(repeat))}
         />
