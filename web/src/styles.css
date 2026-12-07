@@ -88,7 +88,6 @@ h1, h2, h3, p { margin: 0; }
 .item.link { cursor: pointer; }
 .np-extra { display: flex; justify-content: center; align-items: center; gap: 24px; flex-wrap: wrap; }
 .sleep-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin: 6px 0 10px; }
-.link[aria-pressed='true'] { color: var(--amber); }
 .item.link::after { content: '›'; font-size: 1.6rem; line-height: 1; color: var(--muted-on-paper); }
 .avatar {
   width: 44px; height: 44px; border-radius: 50%;
@@ -262,7 +261,8 @@ p, .muted, .error, .notice { text-wrap: pretty; }
 .np-seek { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; width: 100%; }
 .np-seek .time { min-width: 38px; text-align: center; font-variant-numeric: tabular-nums; }
 .np-ctrl { display: flex; align-items: center; justify-content: space-between; width: 100%; max-width: 360px; }
-.np-qtoggle { color: var(--paper); }
+.np-extra .link { color: var(--paper); }
+.np-extra .link[aria-pressed='true'] { color: var(--amber); }
 .queue { list-style: none; margin: 0; padding: 0; width: 100%; max-height: 32dvh; overflow: auto; overscroll-behavior: contain; }
 .queue button { width: 100%; text-align: left; min-height: 44px; background: none; border: 0; border-top: 1px solid rgba(201, 189, 159, 0.2); color: var(--paper); display: flex; gap: 10px; }
 .queue button.now { color: var(--amber); font-weight: 600; }
