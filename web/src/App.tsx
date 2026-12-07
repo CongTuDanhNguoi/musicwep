@@ -4,6 +4,7 @@ import { Admin } from './Admin'
 import { AuthForm } from './AuthForm'
 import { Avatar } from './Avatar'
 import { Background } from './Background'
+import { ChangePassword } from './ChangePassword'
 import { Logo } from './Brand'
 import { Sheet, useUi } from './Dialogs'
 import { History } from './History'
@@ -46,6 +47,7 @@ export function App() {
   const [resume, setResume] = useState<{ trackId: number; pos: number } | null>(null) // vị trí cần tua tới khi mở sách
   const [hydrated, setHydrated] = useState(false)
   const [account, setAccount] = useState(false)
+  const [changingPassword, setChangingPassword] = useState(false)
   const [avatarV, setAvatarV] = useState(0)
   const { toast } = useUi()
   const seq = useRef(0)
@@ -367,10 +369,12 @@ export function App() {
               }
             }} />
           </label>
+          <button className="item link" onClick={() => { setAccount(false); setChangingPassword(true) }}>Đổi mật khẩu</button>
           {user.is_admin ? <button className="item link" onClick={() => { setAccount(false); setTab('admin') }}>Quản trị</button> : null}
           <button className="item danger" onClick={logout}>Đăng xuất</button>
         </div>
       </Sheet>
+      {changingPassword && <ChangePassword username={user.username} onClose={() => setChangingPassword(false)} />}
     </QueueCtx.Provider>
   )
 }

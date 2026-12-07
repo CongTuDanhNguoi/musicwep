@@ -34,8 +34,13 @@ function sign(payload) {
   return createHmac('sha256', secret).update(payload).digest('base64url')
 }
 
-export function setSession(req, res, uid) {
-  const payload = Buffer.from(JSON.stringify({ uid, exp: Date.now() + MAX_AGE_MS })).toString('base64url')
+// Dấu của mật khẩu nằm trong cookie: đổi hay đặt lại mật khẩu thì các phiên cũ tự hết hiệu lực.
+export const passwordStamp = (hash) => sign(`pw:${hash}`).slice(0, 16)
+// Cookie phát trước khi có dấu thì vẫn nhận, để không bắt mọi người đăng nhập lại (tự hết sau 30 ngày).
+export const stillValid = (data, hash) => !data.pv || data.pv === passwordStamp(hash)
+
+export function setSession(req, res, uid, hash) {
+  const payload = Buffer.from(JSON.stringify({ uid, pv: passwordStamp(hash), exp: Date.now() + MAX_AGE_MS })).toString('base64url')
   res.cookie(COOKIE, `${payload}.${sign(payload)}`, {
     httpOnly: true,
     sameSite: 'lax',
@@ -49,7 +54,7 @@ export function clearSession(req, res) {
   res.clearCookie(COOKIE, { path: '/', secure: isHttps(req), httpOnly: true, sameSite: 'lax' })
 }
 
-function readUid(req) {
+function readSession(req) {
   const header = req.get('cookie') || ''
   const part = header.split(';').map((p) => p.trim()).find((p) => p.startsWith(`${COOKIE}=`))
   if (!part) return null
@@ -61,17 +66,17 @@ function readUid(req) {
   const want = Buffer.from(sign(payload))
   if (given.length !== want.length || !timingSafeEqual(given, want)) return null
   const data = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'))
-  return data.exp > Date.now() ? data.uid : null
+  return data.exp > Date.now() ? data : null
 }
 
 // Trả về người dùng đang đăng nhập (đã kiểm tra còn hoạt động), hoặc null.
 export async function currentUser(req) {
   if (req.user !== undefined) return req.user
-  const uid = readUid(req)
-  req.user = uid
-    ? (await one('SELECT id, username, display_name, is_admin FROM users WHERE id = ? AND is_active = 1', [uid])) || null
-    : null
-  return req.user
+  const data = readSession(req)
+  const row = data && (await one('SELECT id, username, display_name, is_admin, password_hash FROM users WHERE id = ? AND is_active = 1', [data.uid]))
+  if (!row || !stillValid(data, row.password_hash)) return (req.user = null)
+  const { password_hash, ...user } = row
+  return (req.user = user)
 }
 
 export async function requireUser(req) {

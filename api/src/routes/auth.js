@@ -37,7 +37,7 @@ export function registerAuthRoutes(router) {
     }
     if (uid.taken) throw new ApiError('username_taken', 422)
 
-    setSession(req, res, uid.id)
+    setSession(req, res, uid.id, hash)
     res.status(201).json(await userById(uid.id))
   })
 
@@ -53,9 +53,30 @@ export function registerAuthRoutes(router) {
       await recordAttempt(req, username)
       throw new ApiError('bad_credentials', 401)
     }
-    setSession(req, res, Number(u.id))
+    setSession(req, res, Number(u.id), u.password_hash)
     await query('UPDATE users SET last_login_at = NOW() WHERE id = ?', [u.id])
     res.json(await userById(u.id))
+  })
+
+  // Đổi mật khẩu: phải biết mật khẩu hiện tại, đoán sai bị chặn như đăng nhập.
+  router.put('/auth/password', async (req, res) => {
+    const me = await requireUser(req)
+    const current = String(req.body?.current ?? '')
+    const next = String(req.body?.next ?? '')
+    const key = `pw:${me.username}`
+
+    await checkAttempts(req, key)
+    if ([...next].length < 8) throw new ApiError('weak_password', 422)
+    const row = await one('SELECT password_hash FROM users WHERE id = ?', [me.id])
+    if (!(await bcrypt.compare(current, row.password_hash))) {
+      await recordAttempt(req, key)
+      throw new ApiError('wrong_password', 422)
+    }
+    if (next === current) throw new ApiError('same_password', 422)
+    const hash = await bcrypt.hash(next, 10)
+    await query('UPDATE users SET password_hash = ? WHERE id = ?', [hash, me.id])
+    setSession(req, res, Number(me.id), hash) // máy đang dùng vẫn đăng nhập
+    res.json({ ok: true })
   })
 
   router.post('/auth/logout', (req, res) => {
