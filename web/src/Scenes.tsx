@@ -1,4 +1,5 @@
-import { BACH_CAU, LANTERN, POODLE, runs } from './Pixel'
+import bachCau from './art/bach-cau.png'
+import { LANTERN, runs } from './Pixel'
 
 // Dải tranh đầu mỗi trang. Chuyển động chỉ dùng transform/opacity (xem styles.css);
 // nốt nhạc chỉ bay khi đang phát (:root[data-playing]).
@@ -34,18 +35,17 @@ function Lake() {
   )
 }
 
-// Hiên nhà của Bạch Câu và chú chó.
+// Hiên nhà: Bạch Câu nâng chén, ôm chú chó (tranh từ tools/ve_bach_cau.py).
 function Porch() {
   return (
     <>
       <rect x="-640" y="78" width="1600" height="18" fill="#33231a" />
       <rect x="-640" y="78" width="1600" height="2" fill="#8d6a45" />
       {[96, 220].map((x) => <rect key={x} x={x} y="0" width="5" height="78" fill="#7a2e24" />)}
-      <g className="bobbing"><Sprite rows={BACH_CAU} x={136} y={37} s={2} /></g>
-      <g className="bobbing" style={{ animationDelay: '-0.7s' }}><Sprite rows={POODLE} x={180} y={62} s={2} /></g>
-      <rect x="112" y="68" width="18" height="3" fill="#8d6a45" /><rect x="115" y="71" width="3" height="7" fill="#5a3a28" /><rect x="124" y="71" width="3" height="7" fill="#5a3a28" />
-      <rect x="118" y="63" width="6" height="5" fill="#efe3c8" />
-      {[0, 1.2, 2.4].map((d) => <rect key={d} className="smoke" style={{ animationDelay: `${d}s` }} x="120" y="58" width="2" height="3" fill="#d9d3c4" />)}
+      <g className="bobbing"><image href={bachCau} x="127" y="13" width="73.3" height="66" /></g>
+      <rect x="106" y="68" width="18" height="3" fill="#8d6a45" /><rect x="109" y="71" width="3" height="7" fill="#5a3a28" /><rect x="118" y="71" width="3" height="7" fill="#5a3a28" />
+      <rect x="112" y="63" width="6" height="5" fill="#efe3c8" />
+      {[0, 1.2, 2.4].map((d) => <rect key={d} className="smoke" style={{ animationDelay: `${d}s` }} x="114" y="58" width="2" height="3" fill="#d9d3c4" />)}
       <g className="sway"><rect x="210" y="0" width="1" height="20" fill="#c9bd9f" /><Sprite rows={LANTERN} x={205} y={20} s={2} /></g>
     </>
   )

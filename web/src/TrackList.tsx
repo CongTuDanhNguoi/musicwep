@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react'
 import { coverUrl, type Track } from './api'
 import { Icon } from './Icons'
-import { BACH_CAU, MOON, PixelSprite, runs } from './Pixel'
+import bachCau from './art/bach-cau.png'
+import { MOON, runs } from './Pixel'
 import { useQueue } from './QueueCtx'
 import { RowMenu } from './RowMenu'
 
@@ -98,7 +99,7 @@ export function TrackList({ title, tracks, loaded, empty, currentId, onPlay, onC
 export function Empty({ title, text, action, onAction }: { title: string; text: string; action?: string; onAction?: () => void }) {
   return (
     <div className="empty">
-      <PixelSprite rows={BACH_CAU} scale={4} className="mascot" />
+      <img src={bachCau} width="240" height="216" alt="" className="mascot" />
       <p className="empty-title">{title}</p>
       <p className="muted">{text}</p>
       {action && <button className="btn primary" onClick={onAction}>{action}</button>}

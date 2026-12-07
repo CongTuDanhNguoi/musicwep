@@ -1,4 +1,5 @@
-import { BACH_CAU, LANTERN, POODLE, runs } from './Pixel'
+import bachCau from './art/bach-cau.png'
+import { LANTERN, POODLE, runs } from './Pixel'
 
 // Cảnh trước cổng: cư xá dưới trăng (phía sau) phía trước là người canh cổng (Attendant.tsx).
 // Chuyển động chỉ dùng transform/opacity (xem styles.css).
@@ -122,7 +123,7 @@ export function GateScene({ ajar, open }: { ajar: boolean; open: boolean }) {
           <rect x="83" y="160" width="34" height="36" fill="#8a4a2c" />
           <rect x="83" y="168" width="34" height="24" fill="#e89a45" />
           <rect className="glow" x="89" y="164" width="22" height="30" fill="#ffd47a" />
-          <Sprite rows={BACH_CAU} x={90} y={175} />
+          <image href={bachCau} x="87" y="172" width="26" height="23.4" />
           <g className="door left">
             <rect x="83" y="160" width="17" height="36" fill="#6e2a20" />
             <rect x="99" y="160" width="1" height="36" fill="#3d150f" />

@@ -17,31 +17,6 @@ export const PALETTE: Record<string, string> = {
   F: '#b3392b', // lồng đèn
 }
 
-// Bạch Câu, linh vật của app: tóc đen dài, áo trắng, trâm vàng.
-export const BACH_CAU = [
-  '.......KKYYKK.......',
-  '......KKKKKKKK......',
-  '.....KKKKKKKKKK.....',
-  '.....KKSSSSSSKK.....',
-  '.....KKSSSSSSKK.....',
-  '.....KKSBSSBSKK.....',
-  '.....KKSSSSSSKK.....',
-  '.....KKSSRRSSKK.....',
-  '......KKSSSSKK......',
-  '.....KKKKSSKKKK.....',
-  '....KKGWWWWWWGKK....',
-  '..KGWWWWWRRWWWWWGK..',
-  '..GWWWWWWRRWWWWWWG..',
-  '.GWWWWWWWRRWWWWWWWG.',
-  '.GWWWWWWWRRWWWWWWWG.',
-  '.GWWWWWWWRRWWWWWWWG.',
-  '.GWWWWWWWWWWWWWWWWG.',
-  '.GWWWWWWWWWWWWWWWWG.',
-  '.GWWGWWWWWWWWWWGWWG.',
-  '.GWWGWWWWWWWWWWGWWG.',
-  '.GGGGGGGGGGGGGGGGGG.',
-]
-
 // Chú chó poodle nâu của Bạch Câu.
 export const POODLE = [
   '...LLLLLL...',
@@ -91,25 +66,4 @@ export function runs(rows: string[]): Rect[] {
     }
   })
   return out
-}
-
-export function PixelSprite({ rows, scale = 4, className, label }: { rows: string[]; scale?: number; className?: string; label?: string }) {
-  const w = rows[0].length
-  return (
-    <svg
-      className={'pixel' + (className ? ' ' + className : '')}
-      viewBox={`0 0 ${w} ${rows.length}`}
-      width={w * scale}
-      height={rows.length * scale}
-      shapeRendering="crispEdges"
-      role={label ? 'img' : undefined}
-      aria-label={label}
-      aria-hidden={label ? undefined : true}
-      focusable="false"
-    >
-      {runs(rows).map((r, i) => (
-        <rect key={i} x={r.x} y={r.y} width={r.w} height={1} fill={r.c} />
-      ))}
-    </svg>
-  )
 }
