@@ -86,6 +86,9 @@ h1, h2, h3, p { margin: 0; }
 .account-who .sheet-title { overflow-wrap: anywhere; }
 .account-who .muted { margin: 2px 0 0; }
 .item.link { cursor: pointer; }
+.np-extra { display: flex; justify-content: center; align-items: center; gap: 24px; flex-wrap: wrap; }
+.sleep-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin: 6px 0 10px; }
+.link[aria-pressed='true'] { color: var(--amber); }
 .item.link::after { content: '›'; font-size: 1.6rem; line-height: 1; color: var(--muted-on-paper); }
 .avatar {
   width: 44px; height: 44px; border-radius: 50%;

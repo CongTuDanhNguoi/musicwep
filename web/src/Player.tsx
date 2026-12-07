@@ -45,6 +45,13 @@ export function Player(p: Props) {
   const latest = useRef(p)
   latest.current = p
   const { toast } = useUi()
+  // Hẹn giờ tắt: tắt sau N phút (mốc thời gian) hoặc khi hết bài đang phát.
+  const [sleepOpen, setSleepOpen] = useState(false)
+  const [sleepAt, setSleepAt] = useState<number | null>(null)
+  const [sleepEnd, setSleepEnd] = useState(false)
+  const [now, setNow] = useState(Date.now())
+  const sleepRef = useRef({ at: null as number | null, end: false, toast })
+  sleepRef.current = { at: sleepAt, end: sleepEnd, toast }
 
   // Đổi bài thì tự phát. Thẻ <audio> luôn nằm ngoài vùng đổi trang và ngoài hộp thoại nên không bị ngắt.
   useEffect(() => {
@@ -79,6 +86,43 @@ export function Player(p: Props) {
     }
   }, [track])
 
+  const stopBySleep = () => {
+    audio.current?.pause()
+    setSleepAt(null)
+    setSleepEnd(false)
+    sleepRef.current.toast('Đã tắt nhạc theo hẹn giờ.')
+  }
+  const checkSleep = () => {
+    const at = sleepRef.current.at
+    if (at !== null && Date.now() >= at) stopBySleep()
+  }
+  useEffect(() => {
+    if (sleepAt === null) return
+    const id = setInterval(() => { setNow(Date.now()); checkSleep() }, 1000)
+    return () => clearInterval(id)
+  }, [sleepAt])
+
+  const setTimer = (minutes: number) => {
+    setNow(Date.now())
+    setSleepEnd(false)
+    setSleepAt(Date.now() + minutes * 60000)
+    setSleepOpen(false)
+    toast(`Sẽ tắt nhạc sau ${minutes} phút.`)
+  }
+  const setTimerEnd = () => {
+    setSleepAt(null)
+    setSleepEnd(true)
+    setSleepOpen(false)
+    toast('Sẽ tắt nhạc khi hết bài này.')
+  }
+  const clearTimer = () => {
+    setSleepAt(null)
+    setSleepEnd(false)
+    setSleepOpen(false)
+    toast('Đã tắt hẹn giờ.')
+  }
+  const sleepLeft = sleepAt === null ? 0 : Math.max(0, Math.ceil((sleepAt - now) / 1000))
+
   // CSS đọc thuộc tính này để chạy equalizer và đĩa xoay, nên không phải render lại danh sách.
   useEffect(() => {
     document.documentElement.toggleAttribute('data-playing', playing)
@@ -101,6 +145,7 @@ export function Player(p: Props) {
   const onTime = (a: HTMLAudioElement) => {
     const t = a.currentTime
     setPos(t)
+    checkSleep()
     const d = a.duration
     if ('mediaSession' in navigator && Number.isFinite(d) && d > 0) {
       try { navigator.mediaSession.setPositionState({ duration: d, position: Math.min(t, d), playbackRate: a.playbackRate }) } catch { /* trình duyệt cũ */ }
@@ -117,6 +162,10 @@ export function Player(p: Props) {
 
   const ended = () => {
     const a = audio.current
+    if (sleepEnd) {
+      stopBySleep()
+      return
+    }
     if (p.repeat === 'one' && a) {
       a.currentTime = 0
       void a.play()
@@ -189,9 +238,14 @@ export function Player(p: Props) {
                 {p.repeat === 'one' ? <Icon.RepeatOne /> : <Icon.Repeat />}
               </button>
             </div>
-            <button className="link np-qtoggle" aria-expanded={showQueue} onClick={() => setShowQueue(!showQueue)}>
-              Hàng đợi ({p.queue.length})
-            </button>
+            <div className="np-extra">
+              <button className="link" aria-expanded={showQueue} onClick={() => setShowQueue(!showQueue)}>
+                Hàng đợi ({p.queue.length})
+              </button>
+              <button className="link" aria-pressed={sleepAt !== null || sleepEnd} onClick={() => setSleepOpen(true)}>
+                Hẹn giờ{sleepAt !== null ? ` · ${fmt(sleepLeft)}` : sleepEnd ? ' · hết bài' : ''}
+              </button>
+            </div>
             {showQueue && (
               <ol className="queue">
                 {p.queue.map((t, i) => (
@@ -205,6 +259,20 @@ export function Player(p: Props) {
             )}
           </div>
         )}
+      </Sheet>
+
+      <Sheet open={sleepOpen} onClose={() => setSleepOpen(false)} title="Hẹn giờ tắt nhạc">
+        <div className="sheet-body">
+          <h3 className="sheet-title">Hẹn giờ tắt nhạc</h3>
+          <p className="muted">Nhạc sẽ tự dừng, không phát bài tiếp theo.</p>
+          <div className="sleep-grid">
+            {[15, 30, 45, 60].map((m) => (
+              <button key={m} className="btn" onClick={() => setTimer(m)}>{m} phút</button>
+            ))}
+          </div>
+          <button className="item" onClick={setTimerEnd}>Khi hết bài này</button>
+          {(sleepAt !== null || sleepEnd) && <button className="item danger" onClick={clearTimer}>Tắt hẹn giờ</button>}
+        </div>
       </Sheet>
     </>
   )
