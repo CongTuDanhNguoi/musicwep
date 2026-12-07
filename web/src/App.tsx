@@ -49,6 +49,7 @@ export function App() {
   const [avatarV, setAvatarV] = useState(0)
   const { toast } = useUi()
   const seq = useRef(0)
+  const beforeStudy = useRef<Tab>('explore') // trang để quay về khi đóng Thư phòng
 
   useEffect(() => {
     api.me().then(setUser).catch(() => setUser(null)).finally(() => setReady(true))
@@ -209,7 +210,11 @@ export function App() {
   const tabIndex = TABS.findIndex(([k]) => k === tab)
   const searching = q.trim() !== ''
   const playBook = (list: Track[], i: number, opts: PlayOpts) => play(list, i, undefined, opts)
-  const openBook = (id: number) => { setBookToOpen(id); setTab('study') }
+  const openStudy = (id: number | null) => {
+    if (tab !== 'study') beforeStudy.current = tab
+    setBookToOpen(id)
+    setTab('study')
+  }
 
   const searchBox = (
     <div className="search">
@@ -226,7 +231,7 @@ export function App() {
       <div className="app">
         <header className="top enter">
           <Logo />
-          <button className="home-btn" data-on={tab === 'study' ? '1' : undefined} onClick={() => { setBookToOpen(null); setTab('study') }} aria-label="Mở Thư phòng" title="Thư phòng">
+          <button className="home-btn" data-on={tab === 'study' ? '1' : undefined} onClick={() => (tab === 'study' ? setTab(beforeStudy.current) : openStudy(null))} aria-label={tab === 'study' ? 'Đóng Thư phòng' : 'Mở Thư phòng'} title={tab === 'study' ? 'Đóng Thư phòng' : 'Thư phòng'}>
             <HouseMark />
           </button>
           <button className="avatar" onClick={() => setAccount(true)} aria-label={`Tài khoản của ${user.display_name}`} aria-haspopup="dialog">
@@ -254,7 +259,7 @@ export function App() {
             <>
               <KindSeg label="Thư viện" value={libKind} onChange={setLibKind} />
               {libKind === 'books' ? (
-                <BookList mode="mine" onOpen={openBook} onPlay={playBook} />
+                <BookList mode="mine" onOpen={openStudy} onPlay={playBook} />
               ) : (
               <>
               <div className="seg minor" role="group" aria-label="Nhạc trong thư viện">
@@ -285,7 +290,7 @@ export function App() {
           {tab === 'history' && (
             <>
               <KindSeg label="Lịch sử" value={hisKind} onChange={setHisKind} />
-              {hisKind === 'music' ? <History currentId={currentId} onPlay={play} /> : <BookList mode="heard" onOpen={openBook} onPlay={playBook} />}
+              {hisKind === 'music' ? <History currentId={currentId} onPlay={play} /> : <BookList mode="heard" onOpen={openStudy} onPlay={playBook} />}
             </>
           )}
           {tab === 'upload' && (
