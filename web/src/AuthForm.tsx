@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { api, errorText, type User } from './api'
 import { Logo } from './Brand'
-import { GateScene } from './GateScene'
+import { Boy, GateScene } from './GateScene'
 
 // Link Facebook của chủ nhà, hiện cho khách chưa có thư mời.
 const FB_LINK = ''
@@ -20,6 +20,7 @@ const LINES: Record<Step, string> = {
 function Say({ text, onTalk }: { text: string; onTalk: (talking: boolean) => void }) {
   const still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
   const [n, setN] = useState(still ? text.length : 0)
+  useEffect(() => setN(still ? text.length : 0), [text, still])
   useEffect(() => onTalk(n < text.length), [n, text, onTalk])
   useEffect(() => {
     if (n >= text.length) return
@@ -90,65 +91,57 @@ export function AuthForm({ onDone }: { onDone: (u: User) => void }) {
     return run(e, async () => enter(await api.register({ username, display_name: display, password, invite: invite.trim().toUpperCase() })))
   }
 
-  const alert = error && <p className="error" role="alert">{error}</p>
-  const back = <button type="button" className="link" onClick={() => go(step === 'register' || step === 'stranger' ? 'letter' : 'ask')}>Quay lại</button>
+  // Báo lỗi cũng là lời thư đồng nói, nằm trong bong bóng.
+  const line = open ? 'Mời vào, tiên sinh đang đợi.' : error || LINES[step]
+  const back = <button type="button" className="back-link" onClick={() => go(step === 'register' || step === 'stranger' ? 'letter' : 'ask')}>Quay lại</button>
 
   return (
-    <main className="auth enter">
-      <h1 style={{ ['--i' as string]: 0 }}><Logo big /></h1>
-      <div style={{ ['--i' as string]: 1 }}><GateScene ajar={step === 'login' || step === 'register'} open={open} talking={talking} /></div>
-      <div className="paper talk" style={{ ['--i' as string]: 2 }}>
-        <span className="speaker">Thư đồng</span>
-        <Say key={open ? 'say-open' : `say-${step}`} text={open ? 'Mời vào, tiên sinh đang đợi.' : LINES[step]} onTalk={setTalking} />
-        <div className="answers" key={step} {...(open ? { inert: '' } : {})}>
+    <main className="auth">
+      <div className="stage">
+        <GateScene ajar={step === 'login' || step === 'register'} open={open} />
+        <h1 className="gate-logo"><Logo /></h1>
+        <div className="actor">
+          <div className="bubble" data-bad={!open && error ? '' : undefined} key={line}>
+            <span className="speaker">Thư đồng</span>
+            <Say text={line} onTalk={setTalking} />
+          </div>
+          <Boy talking={talking} />
+        </div>
+      </div>
 
+      <div className="dock" key={step} {...(open ? { inert: '' } : {})}>
         {step === 'ask' && (
           <>
-            <form onSubmit={knock}>
-              <label>
-                Ta là…
-                <input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} placeholder="tên hiển thị của ngươi" autoComplete="nickname" enterKeyHint="go" required />
-              </label>
-              {alert}
+            <form className="ask-row" onSubmit={knock}>
+              <input value={name} onChange={(e) => { setName(e.target.value); setError('') }} maxLength={40} placeholder="Ta là… (tên hiển thị)" aria-label="Tên hiển thị" autoComplete="nickname" enterKeyHint="go" required />
               <button className="btn primary" disabled={busy || !name.trim()}>Xưng danh</button>
             </form>
-            <button type="button" className="btn" onClick={() => go('letter')}>Ta lần đầu mới tới..</button>
+            <button type="button" className="choice" onClick={() => go('letter')}>Ta lần đầu mới tới..</button>
           </>
         )}
 
         {step === 'letter' && (
           <>
-            <form onSubmit={showLetter}>
-              <label>
-                Thư mời <span className="muted">(mã mời)</span>
-                <input value={invite} onChange={(e) => setInvite(e.target.value)} autoCapitalize="characters" autoComplete="off" enterKeyHint="go" required />
-              </label>
-              {alert}
+            <form className="ask-row" onSubmit={showLetter}>
+              <input value={invite} onChange={(e) => { setInvite(e.target.value); setError('') }} placeholder="Mã mời" aria-label="Mã mời" autoCapitalize="characters" autoComplete="off" enterKeyHint="go" required />
               <button className="btn primary" disabled={busy || !invite.trim()}>Trình thư</button>
             </form>
-            <button type="button" className="btn" onClick={() => go('stranger')}>Ta không biết hắn là ai</button>
+            <button type="button" className="choice" onClick={() => go('stranger')}>Ta không biết hắn là ai</button>
             {back}
           </>
         )}
 
         {step === 'stranger' && (
           <>
-            {FB_LINK && <a className="btn primary" href={FB_LINK} target="_blank" rel="noopener noreferrer">Viết thư qua Facebook</a>}
+            {FB_LINK && <a className="choice" href={FB_LINK} target="_blank" rel="noopener noreferrer">Viết thư qua Facebook</a>}
             {back}
           </>
         )}
 
         {step === 'login' && (
           <form onSubmit={login}>
-            <label>
-              Tên đăng nhập
-              <input value={username} onChange={(e) => setUsername(e.target.value)} autoCapitalize="none" autoComplete="username" required />
-            </label>
-            <label>
-              Mật khẩu
-              <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" autoFocus required />
-            </label>
-            {alert}
+            <input value={username} onChange={(e) => setUsername(e.target.value)} placeholder="Tên đăng nhập" aria-label="Tên đăng nhập" autoCapitalize="none" autoComplete="username" required />
+            <input type="password" value={password} onChange={(e) => { setPassword(e.target.value); setError('') }} placeholder="Mật khẩu" aria-label="Mật khẩu" autoComplete="current-password" autoFocus required />
             <button className="btn primary" disabled={busy}>Đăng nhập</button>
             {back}
           </form>
@@ -156,28 +149,14 @@ export function AuthForm({ onDone }: { onDone: (u: User) => void }) {
 
         {step === 'register' && (
           <form onSubmit={register}>
-            <label>
-              Tên đăng nhập
-              <input value={username} onChange={(e) => setUsername(e.target.value)} autoCapitalize="none" autoComplete="username" enterKeyHint="next" required />
-            </label>
-            <label>
-              Tên hiển thị
-              <input value={display} onChange={(e) => setDisplay(e.target.value)} maxLength={40} autoComplete="name" enterKeyHint="next" />
-            </label>
-            <label>
-              Mật khẩu <span className="muted">(ít nhất 8 ký tự)</span>
-              <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" required />
-            </label>
-            <label>
-              Nhập lại mật khẩu
-              <input type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="new-password" required />
-            </label>
-            {alert}
+            <input value={username} onChange={(e) => setUsername(e.target.value)} placeholder="Tên đăng nhập" aria-label="Tên đăng nhập" autoCapitalize="none" autoComplete="username" enterKeyHint="next" required />
+            <input value={display} onChange={(e) => setDisplay(e.target.value)} maxLength={40} placeholder="Tên hiển thị" aria-label="Tên hiển thị" autoComplete="name" enterKeyHint="next" />
+            <input type="password" value={password} onChange={(e) => { setPassword(e.target.value); setError('') }} placeholder="Mật khẩu (ít nhất 8 ký tự)" aria-label="Mật khẩu, ít nhất 8 ký tự" autoComplete="new-password" required />
+            <input type="password" value={confirm} onChange={(e) => { setConfirm(e.target.value); setError('') }} placeholder="Nhập lại mật khẩu" aria-label="Nhập lại mật khẩu" autoComplete="new-password" required />
             <button className="btn primary" disabled={busy}>Tạo tài khoản</button>
             {back}
           </form>
         )}
-        </div>
       </div>
     </main>
   )

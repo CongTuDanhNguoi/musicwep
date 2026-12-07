@@ -571,39 +571,61 @@ dialog.full { position: fixed; inset: 0; width: 100%; height: 100dvh; margin: 0;
 .seg.minor button { flex: 0 0 auto; padding: 0 14px; background: var(--raised); color: var(--muted-on-dark); border-bottom: 3px solid transparent; }
 .seg.minor button.on { background: var(--raised); color: var(--amber); border-bottom-color: var(--amber); }
 
-/* ---------- cổng vào: thư đồng hỏi chuyện ---------- */
-.auth { max-width: 640px; gap: 14px; }
-.auth h1 { justify-self: center; text-align: center; text-shadow: 3px 3px 0 #10161a; }
-.scene.gate svg { aspect-ratio: 320 / 168; max-height: 340px; }
-.talk { margin-top: 4px; }
-.talk form { display: grid; gap: 12px; }
-.talk a.btn { text-decoration: none; text-align: center; }
-.speaker { justify-self: start; padding: 0 10px; background: var(--ink); color: var(--paper); font-family: 'VT323', monospace; font-size: 20px; }
-.say { min-height: 2.2em; font-family: 'VT323', 'Be Vietnam Pro', monospace; font-size: 1.75rem; line-height: 1.15; cursor: pointer; }
+/* ---------- cổng vào: cảnh cư xá, thư đồng và bong bóng thoại ---------- */
+.auth { position: relative; max-width: none; margin: 0; padding: 0; gap: 0; display: flex; flex-direction: column; min-height: 100dvh; background: #24362c; }
+.stage { position: relative; flex: 1; min-height: 400px; background: #0e1428; }
+.stage .scene.gate { position: absolute; inset: 0; border: 0; background: none; }
+.scene.gate svg { width: 100%; height: 100%; max-height: none; aspect-ratio: auto; overflow: hidden; }
+/* Màn hình dọc: phóng cảnh to hơn bề ngang để cư xá chiếm phần lớn khung. */
+@media (max-aspect-ratio: 3/4) { .scene.gate svg { width: 135%; margin-left: -17.5%; } }
+.gate-logo { position: absolute; top: max(env(safe-area-inset-top), 14px); left: 0; right: 0; margin: 0; text-align: center; text-shadow: 3px 3px 0 #10161a; animation: logo-float 5s ease-in-out infinite alternate; }
+.actor { position: absolute; bottom: 0; left: max(8px, calc(50% - 250px)); pointer-events: none; }
+/* Màn hình rộng: cậu bé đứng lệch trái để bong bóng không che cổng. */
+@media (min-width: 900px) { .actor { left: calc(50% - 420px); } }
+.boy { display: block; width: clamp(140px, 40vw, 190px); height: auto; margin-bottom: -4px; }
+.bubble { position: absolute; bottom: 66%; left: 66%; width: max-content; max-width: min(260px, calc(100vw - 130px)); padding: 10px 14px 12px; background: #fbf3dc; color: var(--ink); border: 3px solid var(--ink); box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.4); pointer-events: auto; transform-origin: 0 100%; animation: bubble-in 260ms var(--ease-out) both; }
+.bubble::after { content: ''; position: absolute; right: calc(100% + 3px); bottom: 8px; width: 16px; height: 18px; background: var(--ink); clip-path: polygon(100% 0, 100% 100%, 0 100%, 0 75%, 25% 75%, 25% 50%, 50% 50%, 50% 25%, 75% 25%, 75% 0); }
+.bubble[data-bad] { border-color: #9a2a1d; }
+.bubble[data-bad]::after { background: #9a2a1d; }
+.speaker { display: block; font-size: 0.7rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #8a2c20; }
+.say { margin: 0; font-family: 'VT323', 'Be Vietnam Pro', monospace; font-size: 1.45rem; line-height: 1.12; cursor: pointer; text-wrap: balance; }
 .say .unsaid { visibility: hidden; }
 
-.answers { display: grid; gap: 14px; }
-.answers > * { animation: rise 420ms var(--ease-out) both; }
-.answers > :nth-child(2) { animation-delay: 90ms; }
-.answers > :nth-child(3) { animation-delay: 180ms; }
-.auth h1 { animation: rise 560ms var(--ease-out) both, logo-float 5s ease-in-out 700ms infinite alternate; }
+.dock { display: grid; gap: 10px; width: min(100%, 400px); margin: 0 auto; padding: 14px 16px calc(16px + env(safe-area-inset-bottom)); }
+.dock form { display: grid; gap: 8px; }
+.dock .ask-row { grid-template-columns: 1fr auto; }
+.dock input { background: #fbf3dc; border: 2px solid #8d7a55; min-width: 0; }
+.dock .btn { min-height: 46px; }
+.dock .btn:disabled { opacity: 1; background: #b59a6a; border-color: #b59a6a; box-shadow: none; }
+.choice { display: grid; place-items: center; min-height: 46px; padding: 0 14px; background: #3a2a1d; color: #f6ecd3; border: 2px solid #e8a548; box-shadow: 0 3px 0 #10161a; font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; }
+.choice::before { content: none; }
+.choice:active { transform: translateY(2px); box-shadow: 0 1px 0 #10161a; }
+.back-link { justify-self: center; min-height: 44px; padding: 0 12px; background: none; border: 0; color: #f6ecd3; font: inherit; text-decoration: underline; cursor: pointer; }
+.dock > * { animation: rise 360ms var(--ease-out) both; }
+.dock > :nth-child(2) { animation-delay: 80ms; }
+.dock > :nth-child(3) { animation-delay: 160ms; }
 .scene.gate .door { transition: transform 1100ms var(--ease-io); }
-.scene.gate[data-ajar] .door.left { transform: translateX(-6px); }
-.scene.gate[data-ajar] .door.right { transform: translateX(6px); }
-.scene.gate[data-open] .door.left { transform: translateX(-31px); }
-.scene.gate[data-open] .door.right { transform: translateX(31px); }
-.scene.gate svg { transform-origin: 50% 76%; transition: transform 1300ms var(--ease-io); }
+.scene.gate[data-ajar] .door.left { transform: translateX(-3px); }
+.scene.gate[data-ajar] .door.right { transform: translateX(3px); }
+.scene.gate[data-open] .door.left { transform: translateX(-17px); }
+.scene.gate[data-open] .door.right { transform: translateX(17px); }
+.scene.gate svg { transform-origin: 50% 67%; transition: transform 1300ms var(--ease-io); }
 .scene.gate[data-open] svg { transform: scale(1.5); }
 .scene.gate .flash { opacity: 0; pointer-events: none; transition: opacity 500ms ease-in 800ms; }
 .scene.gate[data-open] .flash { opacity: 0.85; }
-.scene.gate .boy { animation: bob 1.6s steps(2) infinite; }
 .scene.gate .pup { animation: bob 0.9s steps(2) infinite; }
-.scene.gate .blink { opacity: 0; animation: blink 3.8s steps(1) infinite; }
-.scene.gate .mouth { opacity: 0; }
-.scene.gate[data-talking] .mouth { animation: flap 0.24s steps(1) infinite; }
+.boy .body { animation: bob 2.2s steps(2) infinite; }
+.boy .blink { opacity: 0; animation: blink 3.8s steps(1) infinite; }
+.boy .mouth { opacity: 0; }
+.boy[data-talking] .mouth { animation: flap 0.24s steps(1) infinite; }
+.boy .held { transform-box: fill-box; transform-origin: 50% 0; animation: st-sway 2.4s ease-in-out infinite alternate; }
+.boy .flame { animation: st-glow 0.7s steps(3) infinite alternate; }
+.boy .halo { opacity: 0.12; transform-box: fill-box; transform-origin: center; animation: lamp-halo 2.4s ease-in-out infinite alternate; }
+.boy .halo.inner { opacity: 0.2; }
+@keyframes lamp-halo { from { transform: scale(0.9); opacity: 0.08; } to { transform: scale(1.15); opacity: 0.22; } }
+@keyframes bubble-in { from { opacity: 0; transform: scale(0.8); } to { opacity: 1; transform: none; } }
 .scene.gate .halo2 { transform-box: fill-box; transform-origin: center; animation: halo-pulse 6s ease-in-out infinite alternate; }
 @keyframes halo-pulse { from { opacity: 0.05; transform: scale(0.94); } to { opacity: 0.15; transform: scale(1.05); } }
-@media (max-width: 560px) { .scene.gate svg { aspect-ratio: 8 / 5; } }
 .scene.gate .meteor { opacity: 0; animation: meteor 9s linear 2s infinite; }
 .scene.gate .crane { animation: fly 22s linear infinite both; }
 .scene.gate .wing { animation: flap 0.9s steps(1) infinite; }
