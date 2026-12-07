@@ -9,6 +9,7 @@ import { Sheet, useUi } from './Dialogs'
 import { History } from './History'
 import { Icon } from './Icons'
 import { Playlists } from './Playlists'
+import { QueueCtx } from './QueueCtx'
 import { Player } from './Player'
 import { nextIndex, nextRepeat, prevIndex, type Repeat } from './queue'
 import { Empty, TrackList } from './TrackList'
@@ -30,6 +31,7 @@ export function App() {
   const [sub, setSub] = useState<Sub>('tracks')
   const [queue, setQueue] = useState<Track[]>([])
   const [index, setIndex] = useState(-1)
+  const [upNext, setUpNext] = useState(0) // số bài người dùng tự chèn, nằm ngay sau bài đang phát
   const [shuffle, setShuffle] = useState(false)
   const [repeat, setRepeat] = useState<Repeat>('off')
   const [account, setAccount] = useState(false)
@@ -81,6 +83,23 @@ export function App() {
   const play = (list: Track[], i: number) => {
     setQueue(list)
     setIndex(i)
+    setUpNext(0)
+  }
+
+  // front: chèn ngay sau bài đang phát; ngược lại nối sau các bài đã tự chèn trước đó.
+  const insertNext = (t: Track, front: boolean) => {
+    if (index < 0 || !queue[index]) return play([t], 0)
+    const at = index + 1 + (front ? 0 : upNext)
+    setQueue([...queue.slice(0, at), t, ...queue.slice(at)])
+    setUpNext(upNext + 1)
+    toast(front ? `Phát tiếp theo: ${t.title}` : 'Đã thêm vào hàng đợi.')
+  }
+
+  const removeAt = (i: number) => {
+    if (i === index) return
+    setQueue(queue.filter((_, k) => k !== i))
+    if (i < index) setIndex(index - 1)
+    else if (i <= index + upNext) setUpNext(upNext - 1)
   }
 
   // Bài vừa bị xóa hoặc đổi sang riêng tư mà đang phát thì dừng và bỏ hàng đợi.
@@ -99,12 +118,20 @@ export function App() {
   }
 
   const goNext = () => {
+    if (upNext > 0) {
+      setIndex(index + 1)
+      setUpNext(upNext - 1)
+      return
+    }
     const n = nextIndex(queue.length, index, shuffle, repeat)
     if (n !== null) setIndex(n)
   }
   const goPrev = () => {
     const n = prevIndex(index)
-    if (n !== null) setIndex(n)
+    if (n !== null) {
+      setIndex(n)
+      setUpNext(0)
+    }
   }
 
   if (!ready) return <><Background /><div className="boot"><Logo big /></div></>
@@ -127,7 +154,7 @@ export function App() {
   const noResult = <Empty title={`Không thấy bài nào cho "${q.trim()}"`} text="Thử từ khóa khác." action="Xóa tìm kiếm" onAction={() => setQ('')} />
 
   return (
-    <>
+    <QueueCtx.Provider value={{ playNext: (t) => insertNext(t, true), enqueue: (t) => insertNext(t, false) }}>
       <Background />
       <div className="app">
         <header className="top enter">
@@ -197,10 +224,12 @@ export function App() {
           repeat={repeat}
           shuffle={shuffle}
           canPrev={index > 0}
-          canNext={nextIndex(queue.length, index, shuffle, repeat, () => 0) !== null}
+          canNext={upNext > 0 || nextIndex(queue.length, index, shuffle, repeat, () => 0) !== null}
           onPrev={goPrev}
           onNext={goNext}
-          onJump={setIndex}
+          upNext={upNext}
+          onJump={(i) => { setIndex(i); setUpNext(0) }}
+          onRemove={removeAt}
           onShuffle={() => setShuffle(!shuffle)}
           onRepeat={() => setRepeat(nextRepeat(repeat))}
         />
@@ -243,6 +272,6 @@ export function App() {
           <button className="item danger" onClick={logout}>Đăng xuất</button>
         </div>
       </Sheet>
-    </>
+    </QueueCtx.Provider>
   )
 }

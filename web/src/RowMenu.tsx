@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { api, coverUrl, errorText, type PlaylistSummary, type Track } from './api'
 import { Sheet, useUi } from './Dialogs'
 import { Icon } from './Icons'
+import { useQueue } from './QueueCtx'
 
 // Danh sách playlist để thêm bài. Có mục "Tạo playlist mới" ở cuối.
 export function AddToPlaylistSheet({ track, onClose }: { track: Track; onClose: () => void }) {
@@ -119,6 +120,7 @@ export function RowMenu({ track, onChanged }: { track: Track; onChanged: () => P
   const [adding, setAdding] = useState(false)
   const [editing, setEditing] = useState(false)
   const { confirm, toast } = useUi()
+  const { playNext, enqueue } = useQueue()
 
   const run = async (fn: () => Promise<unknown>, ok: string) => {
     setOpen(false)
@@ -139,6 +141,8 @@ export function RowMenu({ track, onChanged }: { track: Track; onChanged: () => P
       <Sheet open={open} onClose={() => setOpen(false)} title={track.title}>
         <div className="sheet-body">
           <h3 className="sheet-title">{track.title}</h3>
+          <button className="item" onClick={() => { setOpen(false); playNext(track) }}>Phát tiếp theo</button>
+          <button className="item" onClick={() => { setOpen(false); enqueue(track) }}>Thêm vào hàng đợi</button>
           <button className="item" onClick={() => { setOpen(false); setAdding(true) }}>Thêm vào playlist</button>
           {track.mine && (
             <>

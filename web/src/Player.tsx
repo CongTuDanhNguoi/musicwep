@@ -15,7 +15,9 @@ type Props = {
   canNext: boolean
   onPrev: () => void
   onNext: () => void
+  upNext: number
   onJump: (i: number) => void
+  onRemove: (i: number) => void
   onShuffle: () => void
   onRepeat: () => void
 }
@@ -249,10 +251,12 @@ export function Player(p: Props) {
             {showQueue && (
               <ol className="queue">
                 {p.queue.map((t, i) => (
-                  <li key={t.id}>
+                  <li key={`${i}-${t.id}`}>
                     <button className={i === p.index ? 'now' : ''} aria-current={i === p.index ? 'true' : undefined} onClick={() => p.onJump(i)}>
                       <span className="muted">{i + 1}</span> {t.title}
+                      {i > p.index && i <= p.index + p.upNext && <span className="badge">Tiếp theo</span>}
                     </button>
+                    {i !== p.index && <button className="ic q-remove" onClick={() => p.onRemove(i)} aria-label={`Bỏ "${t.title}" khỏi hàng đợi`}><Icon.Close /></button>}
                   </li>
                 ))}
               </ol>
