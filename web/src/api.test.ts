@@ -3,7 +3,7 @@ import { ApiFail, coverUrl, errorText, streamUrl } from './api'
 
 describe('api helpers', () => {
   it('dịch mã lỗi sang tiếng Việt', () => {
-    expect(errorText(new ApiFail('invite_invalid', 422))).toContain('Mã mời')
+    expect(errorText(new ApiFail('invite_invalid', 422))).toContain('Thiệp mời')
   })
   it('mã lỗi lạ vẫn ra câu chung, không lộ mã', () => {
     expect(errorText(new ApiFail('xyz', 500))).toBe('Có lỗi xảy ra.')

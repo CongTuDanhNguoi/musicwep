@@ -47,7 +47,7 @@ const MESSAGES: Record<string, string> = {
   same_password: 'Mật khẩu mới phải khác mật khẩu hiện tại.',
   weak_password: 'Mật khẩu cần ít nhất 8 ký tự.',
   unknown_name: 'Ta chưa từng nghe tên này trong Hiên.',
-  invite_invalid: 'Mã mời không đúng, đã hết hạn hoặc hết lượt.',
+  invite_invalid: 'Cái này... Thiệp mời này hình như không đúng, hay là hết hạn rồi...',
   username_taken: 'Tên đăng nhập này đã có người dùng.',
   bad_title: 'Tiêu đề cần từ 1 đến 120 ký tự.',
   rights_required: 'Hãy tích ô xác nhận bạn có quyền đăng bài này.',
