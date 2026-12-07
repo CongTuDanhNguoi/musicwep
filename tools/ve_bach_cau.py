@@ -86,11 +86,11 @@ poly([(44, 46), (34, 54), (26, 70), (24, 86), (34, 90), (44, 82), (58, 82), (60,
 poly([(34, 58), (28, 74), (28, 84), (36, 80), (40, 70)], R1)
 seg([(26, 86), (34, 89), (43, 82), (57, 81)], SASH, 2)
 # ---- chú poodle nâu kiểu đầu gấu: mảng lông liền, mép gợn xoăn, tai cụp dày ----
-def fluff(cx, cy, rx, ry, base, lit, dark):
+def fluff(cx, cy, rx, ry, base, lit, dark, wave=0.07):
     """Một khối lông: elip có mép gợn sóng, sáng phía trên trái, tối phía dưới, rải nét xoăn."""
     def inside(x, y):
         a = math.atan2(y - cy, x - cx)
-        k = 1 + 0.07 * math.cos(a * 11)
+        k = 1 + wave * math.cos(a * 11)
         return ((x - cx) / (rx * k)) ** 2 + ((y - cy) / (ry * k)) ** 2 <= 1
     pts = {(x, y) for x in range(cx - rx - 2, cx + rx + 3) for y in range(cy - ry - 2, cy + ry + 3) if inside(x, y)}
     for x, y in pts:
@@ -111,27 +111,28 @@ fluff(41, 81, 4, 3, DOG2, DOG3, DOG1)
 fluff(53, 81, 4, 3, DOG2, DOG3, DOG1)
 for x in (39, 41, 43, 51, 53, 55):
     px(x, 83, DOG0)
-# đầu tròn, chỏm lông, hai tai cụp
-fluff(47, 60, 11, 10, DOG2, DOG3, DOG1)
-fluff(47, 50, 7, 5, DOG2, DOG3, DOG1)
-fluff(35, 64, 5, 9, DOG1, DOG2, DOG0)
-fluff(59, 64, 5, 9, DOG1, DOG2, DOG0)
-# mõm sáng
-d.ellipse([42, 61, 52, 69], fill=(240, 190, 130))
-seg([(43, 68), (46, 70), (48, 70), (51, 68)], DOG2)
-# mắt tròn long lanh
-for x in (41, 51):
-    d.rectangle([x, 58, x + 2, 61], fill=LINE)
-    px(x, 57, DOG0); px(x + 1, 57, DOG0)
-    px(x, 58, (255, 255, 255)); px(x + 1, 58, (255, 255, 255)); px(x + 2, 61, (140, 100, 120))
+# tai nằm sau, thấp; mặt là một hình tròn đầy, mép gợn rất nhẹ
+fluff(34, 66, 5, 8, DOG1, DOG2, DOG0)
+fluff(60, 66, 5, 8, DOG1, DOG2, DOG0)
+fluff(47, 59, 13, 13, DOG2, DOG3, DOG1, wave=0.025)
+# mõm tròn
+d.ellipse([42, 61, 52, 70], fill=(240, 190, 130))
+# mắt tròn xoe
+eye = ['.kkk.', 'kwwkk', 'kwwkk', 'kkkkk', '.kkv.']
+for x in (39, 51):
+    for j, row in enumerate(eye):
+        for i, ch in enumerate(row):
+            if ch != '.':
+                px(x + i, 56 + j, {'k': LINE, 'w': (255, 255, 255), 'v': (140, 100, 120)}[ch])
 # mũi, miệng, lưỡi
 poly([(45, 63), (49, 63), (48, 65), (46, 65)], LINE)
 px(46, 63, (150, 130, 150))
 px(47, 66, DOG0)
 seg([(44, 66), (45, 67), (46, 67)], DOG0); seg([(48, 67), (49, 67), (50, 66)], DOG0)
 poly([(46, 68), (48, 68), (47, 70)], (236, 112, 128))
-# má
-px(39, 64, (232, 128, 110)); px(40, 64, (232, 128, 110)); px(54, 64, (232, 128, 110)); px(55, 64, (232, 128, 110))
+# má hồng tròn
+for x in (37, 55):
+    d.rectangle([x, 63, x + 2, 64], fill=(232, 128, 110))
 # bàn tay đỡ dưới bụng chó
 poly([(54, 76), (62, 75), (63, 79), (55, 81), (50, 79)], SKIN, SKIN3)
 seg([(52, 78), (56, 78)], SKIN2)
