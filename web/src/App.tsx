@@ -9,19 +9,21 @@ import { Sheet, useUi } from './Dialogs'
 import { History } from './History'
 import { Icon } from './Icons'
 import { Playlists } from './Playlists'
-import { Study, type PlayOpts } from './Study'
+import { BookList, Study, type PlayOpts } from './Study'
 import { HouseMark } from './StudyScene'
+import { PageScene } from './Scenes'
 import { QueueCtx } from './QueueCtx'
 import { Player } from './Player'
 import { clearUpNext, emptyQueue, goBack, insertMany, insertNext, jumpTo, nextIndex, nextRepeat, promote, prune, removeAt, reorderManual, startQueue, takeUpNext, type QueueState, type Repeat } from './queue'
 import { Empty, TrackList } from './TrackList'
 import { UploadForm } from './UploadForm'
 
-type Tab = 'explore' | 'library' | 'history' | 'upload' | 'admin'
-type Sub = 'tracks' | 'playlists' | 'books'
+type Tab = 'explore' | 'library' | 'history' | 'upload' | 'study' | 'admin' // study mở bằng ngôi nhà góc trên, không nằm ở thanh dưới
+type Sub = 'tracks' | 'playlists'
+type Kind = 'music' | 'books'
 
 const TABS: [Tab, string][] = [['explore', 'Khám phá'], ['library', 'Thư viện'], ['history', 'Lịch sử'], ['upload', 'Đăng bài']]
-const TITLES: Record<Tab, string> = { explore: 'Khám phá', library: 'Thư viện', history: 'Lịch sử', upload: 'Đăng bài', admin: 'Quản trị' }
+const TITLES: Record<Tab, string> = { explore: 'Khám phá', library: 'Thư viện', history: 'Lịch sử', upload: 'Đăng bài', study: 'Thư phòng', admin: 'Quản trị' }
 
 export function App() {
   const [user, setUser] = useState<User | null>(null)
@@ -31,6 +33,9 @@ export function App() {
   const [q, setQ] = useState('')
   const [tab, setTab] = useState<Tab>('explore')
   const [sub, setSub] = useState<Sub>('tracks')
+  const [libKind, setLibKind] = useState<Kind>('music')
+  const [hisKind, setHisKind] = useState<Kind>('music')
+  const [bookToOpen, setBookToOpen] = useState<number | null>(null)
   const [qs, setQs] = useState<QueueState<Track>>(emptyQueue)
   const { list: queue, index, upNext } = qs
   const [shuffle, setShuffle] = useState(false)
@@ -203,6 +208,8 @@ export function App() {
   const mine = tracks.filter((t) => t.mine)
   const tabIndex = TABS.findIndex(([k]) => k === tab)
   const searching = q.trim() !== ''
+  const playBook = (list: Track[], i: number, opts: PlayOpts) => play(list, i, undefined, opts)
+  const openBook = (id: number) => { setBookToOpen(id); setTab('study') }
 
   const searchBox = (
     <div className="search">
@@ -219,7 +226,7 @@ export function App() {
       <div className="app">
         <header className="top enter">
           <Logo />
-          <button className="home-btn" data-on={tab === 'library' && sub === 'books' ? '1' : undefined} onClick={() => { setTab('library'); setSub('books') }} aria-label="Mở Thư phòng" title="Thư phòng">
+          <button className="home-btn" data-on={tab === 'study' ? '1' : undefined} onClick={() => { setBookToOpen(null); setTab('study') }} aria-label="Mở Thư phòng" title="Thư phòng">
             <HouseMark />
           </button>
           <button className="avatar" onClick={() => setAccount(true)} aria-label={`Tài khoản của ${user.display_name}`} aria-haspopup="dialog">
@@ -227,7 +234,8 @@ export function App() {
           </button>
         </header>
 
-        <main className="main" id="main" key={tab + sub} tabIndex={-1}>
+        <main className="main" id="main" key={tab + sub + libKind + hisKind} tabIndex={-1}>
+          {tab !== 'study' && tab !== 'admin' && <PageScene kind={tab} title={tab === 'history' ? 'Lịch sử nghe' : TITLES[tab]} />}
           {tab === 'explore' && (
             <>
               {searchBox}
@@ -244,10 +252,14 @@ export function App() {
           )}
           {tab === 'library' && (
             <>
-              <div className="seg" role="group" aria-label="Thư viện">
+              <KindSeg label="Thư viện" value={libKind} onChange={setLibKind} />
+              {libKind === 'books' ? (
+                <BookList mode="mine" onOpen={openBook} onPlay={playBook} />
+              ) : (
+              <>
+              <div className="seg minor" role="group" aria-label="Nhạc trong thư viện">
                 <button aria-pressed={sub === 'tracks'} className={sub === 'tracks' ? 'on' : ''} onClick={() => setSub('tracks')}>Bài của tôi</button>
                 <button aria-pressed={sub === 'playlists'} className={sub === 'playlists' ? 'on' : ''} onClick={() => setSub('playlists')}>Playlist</button>
-                <button aria-pressed={sub === 'books'} className={sub === 'books' ? 'on' : ''} onClick={() => setSub('books')}>Thư phòng</button>
               </div>
               {sub === 'tracks' ? (
                 <>
@@ -262,20 +274,27 @@ export function App() {
                     onChanged={afterChange}
                   />
                 </>
-              ) : sub === 'playlists' ? (
-                <Playlists currentId={currentId} onPlay={play} />
               ) : (
-                <Study onPlay={(list, i, opts) => play(list, i, undefined, opts)} />
+                <Playlists currentId={currentId} onPlay={play} />
+              )}
+              </>
               )}
             </>
           )}
-          {tab === 'history' && <History currentId={currentId} onPlay={play} />}
+          {tab === 'study' && <Study initialId={bookToOpen} onPlay={playBook} />}
+          {tab === 'history' && (
+            <>
+              <KindSeg label="Lịch sử" value={hisKind} onChange={setHisKind} />
+              {hisKind === 'music' ? <History currentId={currentId} onPlay={play} /> : <BookList mode="heard" onOpen={openBook} onPlay={playBook} />}
+            </>
+          )}
           {tab === 'upload' && (
             <UploadForm
               onDone={async () => {
                 await reload('')
                 setQ('')
                 setSub('tracks')
+                setLibKind('music')
                 setTab('library')
               }}
             />
@@ -348,5 +367,15 @@ export function App() {
         </div>
       </Sheet>
     </QueueCtx.Provider>
+  )
+}
+
+// Thư viện và Lịch sử đều chia hai mục: nhạc thường và sách của Thư phòng.
+function KindSeg({ label, value, onChange }: { label: string; value: 'music' | 'books'; onChange: (v: 'music' | 'books') => void }) {
+  return (
+    <div className="seg" role="group" aria-label={label}>
+      <button aria-pressed={value === 'music'} className={value === 'music' ? 'on' : ''} onClick={() => onChange('music')}>Nhạc thường</button>
+      <button aria-pressed={value === 'books'} className={value === 'books' ? 'on' : ''} onClick={() => onChange('books')}>Thư phòng</button>
+    </div>
   )
 }

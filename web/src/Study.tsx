@@ -40,7 +40,56 @@ export function startBook(b: BookDetail, onPlay: Props['onPlay'], from?: number)
   return true
 }
 
-export function Study({ onPlay }: Props) {
+// Danh sách sách gọn cho Thư viện (sách của tôi) và Lịch sử (sách đã nghe, mới nhất trước).
+export function BookList({ mode, onOpen, onPlay }: { mode: 'mine' | 'heard'; onOpen: (id: number) => void; onPlay: Props['onPlay'] }) {
+  const { toast } = useUi()
+  const [books, setBooks] = useState<BookSummary[] | null>(null)
+
+  useEffect(() => {
+    const get = mode === 'mine' ? api.books() : Promise.all([api.books(), api.sharedBooks()]).then(([a, b]) => heardFirst([...a, ...b]))
+    get.then(setBooks).catch((e) => { setBooks([]); toast(errorText(e)) })
+  }, [mode, toast])
+
+  const tap = async (id: number) => {
+    if (mode === 'mine') return onOpen(id)
+    try {
+      if (!startBook(await api.book(id), onPlay)) toast('Sách này chưa có chương nghe được.')
+    } catch (e) { toast(errorText(e)) }
+  }
+
+  const title = mode === 'mine' ? 'Sách của tôi' : 'Sách đã nghe'
+  return (
+    <section className="paper view">
+      <h2>{title}</h2>
+      {!books ? <Skeleton rows={3} /> : books.length === 0 ? (
+        <Empty title={mode === 'mine' ? 'Bạn chưa có sách' : 'Chưa nghe sách nào'} text="Vào Thư phòng bằng ngôi nhà ở góc trên." />
+      ) : (
+        <ul className="tracks">
+          {books.map((b) => (
+            <li key={b.id}>
+              <button className="row" onClick={() => void tap(b.id)}>
+                <BookCover name={b.name} size="small" />
+                <span className="meta">
+                  <span className="name"><span className="clamp">{b.name}</span></span>
+                  <span className="muted">
+                    {mode === 'heard' && b.progress ? `Chương ${b.progress.chapter} / ${b.count}` : `${b.count} chương`}
+                    {mode === 'mine' && b.visibility === 'members' ? ' · công khai' : ''}
+                    {b.owner_name && mode === 'heard' ? ` · ${b.owner_name}` : ''}
+                  </span>
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+}
+
+const heardFirst = (books: BookSummary[]) =>
+  books.filter((b) => b.progress).sort((a, b) => b.progress!.heard_at.localeCompare(a.progress!.heard_at))
+
+export function Study({ onPlay, initialId = null }: Props & { initialId?: number | null }) {
   const { prompt, confirm, toast } = useUi()
   const [genres, setGenres] = useState<Genre[]>([])
   const [books, setBooks] = useState<BookSummary[]>([])
@@ -48,7 +97,7 @@ export function Study({ onPlay }: Props) {
   const [loaded, setLoaded] = useState(false)
   const [tab, setTab] = useState<'mine' | 'public'>('mine')
   const [filter, setFilter] = useState<Filter>('all')
-  const [openId, setOpenId] = useState<number | null>(null)
+  const [openId, setOpenId] = useState<number | null>(initialId)
   const [creating, setCreating] = useState(false)
 
   const load = useCallback(async () => {
@@ -74,9 +123,7 @@ export function Study({ onPlay }: Props) {
   const shown = tab === 'mine' ? mine : open
   const current = typeof filter === 'number' ? genres.find((g) => g.id === filter) ?? null : null
   // Sách nghe gần nhất, để một chạm là nghe tiếp.
-  const last = [...books, ...shared]
-    .filter((b) => b.progress)
-    .sort((a, b) => b.progress!.heard_at.localeCompare(a.progress!.heard_at))[0]
+  const last = heardFirst([...books, ...shared])[0]
 
   const resumeLast = async () => {
     if (!last) return

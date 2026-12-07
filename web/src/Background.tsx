@@ -107,6 +107,28 @@ export function Background() {
         {[20, 52, 84, 116, 148].map((x) => <rect key={x} x={x} y="113" width="1" height="7" />)}
       </g>
 
+      {/* đèn trời, hạc, đom đóm, cánh hoa */}
+      {[[14, 0], [46, -19], [120, -31], [150, -9]].map(([x, d]) => (
+        <g key={x} className="skylamp" style={{ animationDelay: `${d}s` }}>
+          <rect x={x - 1} y="91" width="6" height="7" fill="#e8a548" opacity=".18" />
+          <rect x={x} y="92" width="4" height="5" fill="#d9703c" />
+          <rect x={x + 1} y="94" width="2" height="3" fill="#ffd47a" />
+        </g>
+      ))}
+      {[[40, 0], [56, -18]].map(([y, d]) => (
+        <g key={y} className="crane" style={{ animationDelay: `${d}s` }} fill="#EFE3C8" opacity=".8">
+          <path d={`M0 ${y}h8v1H0z`} />
+          <path className="wing up" d={`M2 ${y}v-2h1v-2h2v4z`} />
+          <path className="wing down" d={`M2 ${y + 1}v2h1v2h2v-4z`} />
+        </g>
+      ))}
+      {[[24, 96], [44, 104], [74, 98], [108, 106], [136, 95], [90, 112], [10, 108]].map(([x, y], i) => (
+        <rect key={x} className="firefly" style={{ animationDelay: `${i * -1.1}s` }} x={x} y={y} width="1" height="1" fill="#ffe08a" />
+      ))}
+      {[[30, 0], [66, -6], [104, -11], [142, -3], [170, -14]].map(([x, d]) => (
+        <rect key={x} className="leaf" style={{ animationDelay: `${d}s` }} x={x} y="0" width="1.4" height="1.4" fill="#e8929a" opacity=".8" />
+      ))}
+
       <Lantern x={62} drop={34} delay={0} />
       <Lantern x={100} drop={44} delay={1.2} />
       <Lantern x={132} drop={30} delay={2.1} cls="extra" />
