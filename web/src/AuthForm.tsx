@@ -5,6 +5,8 @@ import { Boy, GateScene } from './GateScene'
 
 // Link Facebook của chủ nhà, hiện cho khách chưa có thư mời.
 const FB_LINK = ''
+// Nhớ tên đã vào lần trước trên máy này, để người quen khỏi gõ lại.
+const LAST_NAME = 'ncp-name'
 
 type Step = 'ask' | 'login' | 'letter' | 'stranger' | 'register'
 
@@ -36,7 +38,7 @@ function Say({ text, onTalk }: { text: string; onTalk: (talking: boolean) => voi
 
 export function AuthForm({ onDone }: { onDone: (u: User) => void }) {
   const [step, setStep] = useState<Step>('ask')
-  const [name, setName] = useState('')
+  const [name, setName] = useState(() => localStorage.getItem(LAST_NAME) ?? '')
   const [username, setUsername] = useState('')
   const [display, setDisplay] = useState('')
   const [password, setPassword] = useState('')
@@ -48,6 +50,7 @@ export function AuthForm({ onDone }: { onDone: (u: User) => void }) {
   const [open, setOpen] = useState(false) // đã vào được: mở cổng rồi mới chuyển trang
 
   const enter = async (u: User) => {
+    localStorage.setItem(LAST_NAME, username.trim())
     setOpen(true)
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches) await new Promise((r) => setTimeout(r, 1300))
     onDone(u)
@@ -116,7 +119,7 @@ export function AuthForm({ onDone }: { onDone: (u: User) => void }) {
               <input value={name} onChange={(e) => { setName(e.target.value); setError('') }} maxLength={40} placeholder="Ta là… (tên hiển thị)" aria-label="Tên hiển thị" autoComplete="nickname" enterKeyHint="go" required />
               <button className="btn primary" disabled={busy || !name.trim()}>Xưng danh</button>
             </form>
-            <button type="button" className="choice" onClick={() => go('letter')}>Ta lần đầu mới tới..</button>
+            <button type="button" className="choice" onClick={() => { setUsername(''); go('letter') }}>Ta lần đầu mới tới..</button>
           </>
         )}
 
@@ -140,8 +143,9 @@ export function AuthForm({ onDone }: { onDone: (u: User) => void }) {
 
         {step === 'login' && (
           <form onSubmit={login}>
-            <input value={username} onChange={(e) => setUsername(e.target.value)} placeholder="Tên đăng nhập" aria-label="Tên đăng nhập" autoCapitalize="none" autoComplete="username" required />
-            <input type="password" value={password} onChange={(e) => { setPassword(e.target.value); setError('') }} placeholder="Mật khẩu" aria-label="Mật khẩu" autoComplete="current-password" autoFocus required />
+            {/* Đã xưng tên rồi, chỉ còn hỏi mật khẩu; ô ẩn để trình quản lý mật khẩu biết tài khoản nào. */}
+            <input value={username} autoComplete="username" readOnly hidden />
+            <input type="password" value={password} onChange={(e) => { setPassword(e.target.value); setError('') }} placeholder="Mật khẩu" aria-label={`Mật khẩu của ${username}`} autoComplete="current-password" autoFocus required />
             <button className="btn primary" disabled={busy}>Đăng nhập</button>
             {back}
           </form>
@@ -149,7 +153,7 @@ export function AuthForm({ onDone }: { onDone: (u: User) => void }) {
 
         {step === 'register' && (
           <form onSubmit={register}>
-            <input value={username} onChange={(e) => setUsername(e.target.value)} placeholder="Tên đăng nhập" aria-label="Tên đăng nhập" autoCapitalize="none" autoComplete="username" enterKeyHint="next" required />
+            <input value={username} onChange={(e) => { setUsername(e.target.value); setError('') }} placeholder="Tên đăng nhập" aria-label="Tên đăng nhập" autoCapitalize="none" autoComplete="username" enterKeyHint="next" autoFocus required />
             <input value={display} onChange={(e) => setDisplay(e.target.value)} maxLength={40} placeholder="Tên hiển thị" aria-label="Tên hiển thị" autoComplete="name" enterKeyHint="next" />
             <input type="password" value={password} onChange={(e) => { setPassword(e.target.value); setError('') }} placeholder="Mật khẩu (ít nhất 8 ký tự)" aria-label="Mật khẩu, ít nhất 8 ký tự" autoComplete="new-password" required />
             <input type="password" value={confirm} onChange={(e) => { setConfirm(e.target.value); setError('') }} placeholder="Nhập lại mật khẩu" aria-label="Nhập lại mật khẩu" autoComplete="new-password" required />
