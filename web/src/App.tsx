@@ -370,11 +370,11 @@ export function App() {
   )
 }
 
-// Thư viện và Lịch sử đều chia hai mục: nhạc thường và sách của Thư phòng.
+// Thư viện và Lịch sử đều chia hai mục: nhạc và sách của Thư phòng.
 function KindSeg({ label, value, onChange }: { label: string; value: 'music' | 'books'; onChange: (v: 'music' | 'books') => void }) {
   return (
     <div className="seg" role="group" aria-label={label}>
-      <button aria-pressed={value === 'music'} className={value === 'music' ? 'on' : ''} onClick={() => onChange('music')}>Nhạc thường</button>
+      <button aria-pressed={value === 'music'} className={value === 'music' ? 'on' : ''} onClick={() => onChange('music')}>Nhạc</button>
       <button aria-pressed={value === 'books'} className={value === 'books' ? 'on' : ''} onClick={() => onChange('books')}>Thư phòng</button>
     </div>
   )

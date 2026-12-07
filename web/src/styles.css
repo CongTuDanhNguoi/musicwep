@@ -567,7 +567,7 @@ dialog.full { position: fixed; inset: 0; width: 100%; height: 100dvh; margin: 0;
 }
 
 
-/* Hàng chọn phụ trong mục Nhạc thường: nhẹ hơn hàng chính. */
+/* Hàng chọn phụ trong mục Nhạc: nhẹ hơn hàng chính. */
 .seg.minor { background: none; border: 0; gap: 8px; justify-content: center; margin-top: -6px; }
 .seg.minor button { flex: 0 0 auto; padding: 0 14px; background: var(--raised); color: var(--muted-on-dark); border-bottom: 3px solid transparent; }
 .seg.minor button.on { background: var(--raised); color: var(--amber); border-bottom-color: var(--amber); }
