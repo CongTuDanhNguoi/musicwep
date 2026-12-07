@@ -1,60 +1,9 @@
 import { useEffect, useState } from 'react'
-import { api, coverUrl, errorText, type PlaylistSummary, type Track } from './api'
+import { api, coverUrl, errorText, type Track } from './api'
+import { AddToPlaylistSheet } from './AddToPlaylist'
 import { Sheet, useUi } from './Dialogs'
 import { Icon } from './Icons'
 import { useQueue } from './QueueCtx'
-
-// Danh sách playlist để thêm bài. Có mục "Tạo playlist mới" ở cuối.
-export function AddToPlaylistSheet({ track, onClose }: { track: Track; onClose: () => void }) {
-  const [lists, setLists] = useState<PlaylistSummary[] | null>(null)
-  const { prompt, toast } = useUi()
-
-  useEffect(() => {
-    api.playlists().then(setLists).catch((e) => { toast(errorText(e)); onClose() })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-
-  const add = async (pid: number, name: string) => {
-    try {
-      const d = await api.playlist(pid)
-      const ids = d.items.map((i) => i.id)
-      if (ids.includes(track.id)) toast(`Bài này đã có trong "${name}".`)
-      else {
-        await api.setPlaylistTracks(pid, [...ids, track.id])
-        toast(`Đã thêm vào "${name}".`)
-      }
-      onClose()
-    } catch (e) {
-      toast(errorText(e))
-    }
-  }
-
-  const create = async () => {
-    const name = await prompt({ title: 'Playlist mới', ok: 'Tạo và thêm', input: { label: 'Tên playlist', value: '' } })
-    if (!name) return
-    try {
-      const { id } = await api.createPlaylist(name)
-      await add(id, name.trim())
-    } catch (e) {
-      toast(errorText(e))
-    }
-  }
-
-  return (
-    <Sheet open onClose={onClose} title="Thêm vào playlist">
-      <div className="sheet-body">
-        <h3 className="sheet-title">Thêm vào playlist</h3>
-        {lists === null && <p className="muted">Đang tải…</p>}
-        {lists?.map((p) => (
-          <button key={p.id} className="item" onClick={() => add(p.id, p.name)}>
-            {p.name} <span className="muted">{p.count} bài</span>
-          </button>
-        ))}
-        <button className="item" onClick={create}>+ Tạo playlist mới</button>
-      </div>
-    </Sheet>
-  )
-}
 
 // Sửa tiêu đề và hình bìa của bài mình. Hình mới đọc bằng FileReader để xem trước (CSP cho phép data:, không cho blob:).
 export function EditTrackSheet({ track, onClose, onChanged }: { track: Track; onClose: () => void; onChanged: () => Promise<void> }) {

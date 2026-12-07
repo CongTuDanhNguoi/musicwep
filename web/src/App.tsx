@@ -81,8 +81,9 @@ export function App() {
     setQ('')
   }
 
-  const play = (list: Track[], i: number) => {
+  const play = (list: Track[], i: number, shuffleOn?: boolean) => {
     setHold(false)
+    if (shuffleOn !== undefined) setShuffle(shuffleOn)
     setQs(startQueue(list, i))
   }
 

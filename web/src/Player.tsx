@@ -3,6 +3,7 @@ import { api, coverUrl, streamUrl, type Track } from './api'
 import { Sheet, useUi } from './Dialogs'
 import { Icon } from './Icons'
 import type { Repeat } from './queue'
+import { AddToPlaylistSheet } from './AddToPlaylist'
 import { QueueView } from './QueuePanel'
 import { Cover } from './TrackList'
 
@@ -48,6 +49,7 @@ export function Player(p: Props) {
   const [dur, setDur] = useState(0)
   const [open, setOpen] = useState(false)
   const [queueOpen, setQueueOpen] = useState(false)
+  const [plOpen, setPlOpen] = useState(false)
   const logged = useRef(false) // đã ghi lịch sử cho lần phát này chưa
   const retryAt = useRef(0)
   const latest = useRef(p)
@@ -256,6 +258,7 @@ export function Player(p: Props) {
               <button className="link" aria-haspopup="dialog" onClick={() => setQueueOpen(true)}>
                 Hàng đợi ({p.queue.length})
               </button>
+              <button className="link" aria-haspopup="dialog" onClick={() => setPlOpen(true)}>Playlist</button>
               <button className="link" aria-pressed={sleepAt !== null || sleepEnd === track.id} onClick={() => setSleepOpen(true)}>
                 Hẹn giờ{sleepAt !== null ? ` · ${fmt(sleepLeft)}` : sleepEnd === track.id ? ' · hết bài' : ''}
               </button>
@@ -263,6 +266,8 @@ export function Player(p: Props) {
           </div>
         )}
       </Sheet>
+
+      {plOpen && track && <AddToPlaylistSheet track={track} onClose={() => setPlOpen(false)} />}
 
       <Sheet open={queueOpen} onClose={() => setQueueOpen(false)} title="Hàng đợi">
         <div className="sheet-body">

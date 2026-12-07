@@ -404,3 +404,20 @@ dialog.full { position: fixed; inset: 0; width: 100%; height: 100dvh; margin: 0;
   .np-ctrl { justify-content: flex-start; gap: 18px; }
   .np-extra { justify-content: flex-start; align-self: start; }
 }
+
+/* ---------- playlist ---------- */
+.pl-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.pl-head h2 { margin-bottom: 0; }
+.pl-head .muted { margin: 2px 0 0; }
+.tracks .grip { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; color: #7d6a47; }
+.tracks .grip:active { cursor: grabbing; }
+.tracks .grip { min-width: 34px; }
+.tracks li[data-i] { background: var(--paper); }
+.pl-checks { display: grid; }
+.pl-check { display: flex; align-items: center; gap: 12px; width: 100%; }
+.pl-check .pl-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+.chk { flex: none; width: 24px; height: 24px; display: grid; place-items: center; border: 2px solid #8b7850; background: #f6efd9; color: #1b2328; }
+.chk[data-on='1'] { background: var(--amber); border-color: #7a4d0e; }
+.q-done { color: #4F5D3A; }
+.q-save { margin-top: 12px; width: 100%; }
+.sheet-body .btn.primary:last-child { margin-top: 6px; }

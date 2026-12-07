@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { api, type Track } from './api'
+import { api, errorText, type Track } from './api'
+import { useUi } from './Dialogs'
+import { uniqueIds } from './playlist'
 import { Icon } from './Icons'
 import { useQueue } from './QueueCtx'
 
@@ -103,6 +105,20 @@ export function QueueView(p: Props) {
   const [q, setQ] = useState('')
   const [res, setRes] = useState<Track[] | null>(null)
   const { enqueue, playNext } = useQueue()
+  const { prompt, toast } = useUi()
+
+  const saveAsPlaylist = async () => {
+    const name = await prompt({ title: 'Lưu hàng đợi thành playlist', ok: 'Lưu', input: { label: 'Tên playlist', value: '' } })
+    if (!name) return
+    try {
+      const { id } = await api.createPlaylist(name)
+      const ids = uniqueIds(p.list.map((t) => t.id))
+      await api.setPlaylistTracks(id, ids)
+      toast(`Đã lưu ${ids.length} bài vào playlist "${name.trim()}".`)
+    } catch (e) {
+      toast(errorText(e))
+    }
+  }
 
   useEffect(() => {
     const term = q.trim()
@@ -122,7 +138,10 @@ export function QueueView(p: Props) {
         {q && <button className="clear" onClick={() => setQ('')} aria-label="Xóa tìm kiếm"><Icon.Close /></button>}
       </div>
       {res === null ? (
-        <Queue {...p} />
+        <>
+          <Queue {...p} />
+          {p.list.length > 1 && <button className="btn q-save" onClick={saveAsPlaylist}>Lưu hàng đợi thành playlist</button>}
+        </>
       ) : res.length === 0 ? (
         <p className="muted q-empty">Không thấy bài nào cho "{q.trim()}".</p>
       ) : (
