@@ -3,6 +3,9 @@ import { one, query, tx } from '../db.js'
 import { ApiError, checkAttempts, clearSession, currentUser, recordAttempt, requireUser, setSession } from '../http.js'
 import { validUsername } from '../validate.js'
 
+// Cookie vừa đặt chưa nằm trong req nên currentUser(req) trả null; đọc thẳng theo id.
+const userById = (id) => one('SELECT id, username, display_name, is_admin FROM users WHERE id = ? AND is_active = 1', [id])
+
 export function registerAuthRoutes(router) {
   // Đoán mã mời cũng bị chặn như đoán mật khẩu.
   router.post('/auth/register', async (req, res) => {
@@ -35,7 +38,7 @@ export function registerAuthRoutes(router) {
     if (uid.taken) throw new ApiError('username_taken', 422)
 
     setSession(req, res, uid.id)
-    res.status(201).json(await currentUser(req))
+    res.status(201).json(await userById(uid.id))
   })
 
   router.post('/auth/login', async (req, res) => {
@@ -52,7 +55,7 @@ export function registerAuthRoutes(router) {
     }
     setSession(req, res, Number(u.id))
     await query('UPDATE users SET last_login_at = NOW() WHERE id = ?', [u.id])
-    res.json(await currentUser(req))
+    res.json(await userById(u.id))
   })
 
   router.post('/auth/logout', (req, res) => {
