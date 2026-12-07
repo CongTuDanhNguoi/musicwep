@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react'
-import { api, errorText, uploadTrack, type BookDetail, type BookSummary, type Genre, type Track } from './api'
+import { api, bookCoverUrl, errorText, uploadTrack, youtubeCover, type BookDetail, type BookSummary, type Genre, type Track } from './api'
 import { Sheet, useUi } from './Dialogs'
 import { fmt } from './format'
 import { Icon } from './Icons'
 import { MAX_TRACKS } from './playlist'
 import { StudyScene } from './StudyScene'
 import { Empty, Skeleton } from './TrackList'
+import { youtubeId } from './youtube'
 
 // Thư phòng: sách là danh sách chương có thứ tự, nghe tiếp đúng chỗ đã dừng.
 // Sách công khai thì mọi thành viên nghe được, giống bài nhạc công khai.
@@ -19,11 +20,11 @@ const AUDIO_EXT = /\.(mp3|m4a|m4b)$/i
 const COVERS = ['#7a2e24', '#2f4a3a', '#2c3d5c', '#6b4a24', '#4b2f4f', '#1f5150']
 const coverColor = (name: string) => COVERS[[...name].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7) % COVERS.length]
 
-// Bìa sách đóng chỉ kiểu cổ: màu theo tên, nhãn giấy ghi tên sách.
-function BookCover({ name, size }: { name: string; size?: 'small' | 'big' }) {
+// Bìa sách đóng chỉ kiểu cổ: màu theo tên, nhãn giấy ghi tên sách. Có hình bìa thì hình thay nhãn.
+function BookCover({ name, size, image }: { name: string; size?: 'small' | 'big'; image?: string }) {
   return (
     <span className={`book-cover ${size ?? ''}`} style={{ '--c': coverColor(name) } as CSSProperties} aria-hidden="true">
-      <span className="book-slip">{size === 'small' ? name.trim().charAt(0) : name}</span>
+      {image ? <img src={image} alt="" /> : <span className="book-slip">{size === 'small' ? name.trim().charAt(0) : name}</span>}
     </span>
   )
 }
@@ -68,7 +69,7 @@ export function BookList({ mode, onOpen, onPlay }: { mode: 'mine' | 'heard'; onO
           {books.map((b) => (
             <li key={b.id}>
               <button className="row" onClick={() => void tap(b.id)}>
-                <BookCover name={b.name} size="small" />
+                <BookCover name={b.name} size="small" image={b.has_cover ? bookCoverUrl(b.id) : undefined} />
                 <span className="meta">
                   <span className="name"><span className="clamp">{b.name}</span></span>
                   <span className="muted">
@@ -160,7 +161,7 @@ export function Study({ onPlay, initialId = null }: Props & { initialId?: number
 
       {last?.progress && (
         <button className="resume-card" onClick={resumeLast}>
-          <BookCover name={last.name} size="small" />
+          <BookCover name={last.name} size="small" image={last.has_cover ? bookCoverUrl(last.id) : undefined} />
           <span className="meta">
             <span className="resume-label">Nghe tiếp</span>
             <span className="name clamp">{last.name}</span>
@@ -202,7 +203,7 @@ export function Study({ onPlay, initialId = null }: Props & { initialId?: number
             {shown.map((b) => (
               <li key={b.id}>
                 <button className="book" onClick={() => setOpenId(b.id)} aria-label={`Mở sách ${b.name}, ${b.count} chương`}>
-                  <BookCover name={b.name} />
+                  <BookCover name={b.name} image={b.has_cover ? bookCoverUrl(b.id) : undefined} />
                   {b.progress && b.count > 0 && <span className="book-bar" aria-hidden="true"><span style={{ transform: `scaleX(${Math.min(1, b.progress.chapter / b.count)})` }} /></span>}
                   <span className="book-name clamp">{b.name}</span>
                   <span className="muted clamp">
@@ -250,13 +251,51 @@ function NewBook(p: { genres: Genre[]; genreId: number | null; visibility: Visib
   const [genreId, setGenreId] = useState(p.genreId)
   const [visibility, setVisibility] = useState(p.visibility)
   const [busy, setBusy] = useState(false)
+  const [link, setLink] = useState('')
+  const [cover, setCover] = useState<File | null>(null)
+  const [preview, setPreview] = useState('')
+  const [coverErr, setCoverErr] = useState('')
+  const [fetching, setFetching] = useState(false)
+  const wanted = useRef<string | null>(null) // mã video đang chờ ảnh, để ảnh về trễ không đè link mới
+
+  // FileReader (data:) thay vì blob: vì CSP của server chỉ cho phép data: với ảnh.
+  useEffect(() => {
+    if (!cover) return setPreview('')
+    const r = new FileReader()
+    r.onload = () => setPreview(String(r.result))
+    r.readAsDataURL(cover)
+    return () => r.abort()
+  }, [cover])
+
+  const pickLink = async (value: string) => {
+    setLink(value)
+    setCoverErr('')
+    const id = youtubeId(value)
+    if (id === wanted.current) return
+    wanted.current = id
+    setCover(null)
+    setFetching(!!id)
+    if (!id) return
+    try {
+      const file = await youtubeCover(id)
+      if (wanted.current === id) setCover(file)
+    } catch (e) {
+      if (wanted.current !== id) return
+      wanted.current = null
+      setCoverErr(errorText(e))
+    }
+    if (wanted.current === id || wanted.current === null) setFetching(false)
+  }
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
-    if (!name.trim() || busy) return
+    if (!name.trim() || busy || fetching) return
     setBusy(true)
     try {
-      p.onDone((await api.createBook({ name: name.trim(), genre_id: genreId, visibility })).id)
+      const { id } = await api.createBook({ name: name.trim(), genre_id: genreId, visibility })
+      // Sách đã tạo xong: hình lỗi thì chỉ báo, không bắt tạo lại.
+      if (cover) await api.setBookCover(id, cover).catch((err) => toast(errorText(err)))
+      p.onDone(id)
     } catch (err) {
       toast(errorText(err))
       setBusy(false)
@@ -278,7 +317,13 @@ function NewBook(p: { genres: Genre[]; genreId: number | null; visibility: Visib
           </label>
         )}
         <VisibilityPick value={visibility} onChange={setVisibility} />
-        <button className="btn primary" disabled={busy || !name.trim()}>Tạo sách và thêm chương</button>
+        <label>
+          Dán link YouTube để lấy ảnh bìa của video (không bắt buộc)
+          <input type="url" inputMode="url" value={link} onChange={(e) => void pickLink(e.target.value)} onBlur={() => { if (link.trim() && !youtubeId(link)) setCoverErr('Link YouTube chưa đúng.') }} placeholder="https://youtu.be/..." />
+        </label>
+        {preview && <img className="cover-prev" src={preview} width={96} height={96} alt="Xem trước hình bìa" />}
+        {coverErr && <p className="error" role="alert">{coverErr}</p>}
+        <button className="btn primary" disabled={busy || fetching || !name.trim()}>Tạo sách và thêm chương</button>
       </form>
     </Sheet>
   )
@@ -354,7 +399,7 @@ function BookView({ id, genres, onBack, onPlay }: { id: number; genres: Genre[];
     <section className="paper view study book-view" aria-label={detail.name}>
       {back}
       <div className="book-head">
-        <BookCover name={detail.name} size="big" />
+        <BookCover name={detail.name} size="big" image={detail.has_cover ? bookCoverUrl(detail.id) : undefined} />
         <div className="meta">
           <h2>{detail.name}</h2>
           <p className="muted">{mine ? 'Sách của tôi' : `Người đăng: ${detail.owner_name}`} · {detail.items.length} chương</p>

@@ -1,7 +1,12 @@
+import { randomBytes } from 'node:crypto'
+import { existsSync, promises as fs } from 'node:fs'
+import { join } from 'node:path'
+import multer from 'multer'
 import { one, query, tx } from '../db.js'
 import { ApiError, requireUser } from '../http.js'
 import { purgeTrack, trackPublic, trackVisible } from './tracks.js'
 import { validName } from '../validate.js'
+import { coverError, redrawCover, sendRanged } from '../media.js'
 
 // Thư phòng: thể loại riêng của từng người; sách là danh sách chương có thứ tự.
 // Sách riêng tư chỉ chủ xem được; sách công khai (members) mọi thành viên nghe được, như bài nhạc công khai.
@@ -63,6 +68,11 @@ const listItem = (r) => ({
 const visibilityOf = (v) => (v === 'members' ? 'members' : 'private')
 
 export function registerBookRoutes(router, cfg) {
+  // Bìa sách là file theo mã sách, không thêm cột nên không phải đổi cấu trúc database.
+  const coverDir = join(cfg.storageDir, 'covers')
+  const coverPath = (id) => join(coverDir, `book-${Number(id)}.jpg`)
+  const withCover = (b) => ({ ...b, has_cover: existsSync(coverPath(b.id)) })
+
   // ----- Thể loại -----
   router.get('/genres', async (req, res) => {
     const u = await requireUser(req)
@@ -106,14 +116,14 @@ export function registerBookRoutes(router, cfg) {
   // ----- Sách của tôi -----
   router.get('/books', async (req, res) => {
     const u = await requireUser(req)
-    res.json((await listBooks(u.id, 'p.owner_id = ?', [u.id])).map(listItem))
+    res.json((await listBooks(u.id, 'p.owner_id = ?', [u.id])).map((r) => withCover(listItem(r))))
   })
 
   // ----- Sách công khai của thành viên khác (đăng trước route /books/:id) -----
   router.get('/books/shared', async (req, res) => {
     const u = await requireUser(req)
     const rows = await listBooks(u.id, "p.visibility = 'members' AND p.owner_id <> ?", [u.id])
-    res.json(rows.map((r) => ({ ...listItem(r), genre_id: null, owner_name: r.owner_name })))
+    res.json(rows.map((r) => withCover({ ...listItem(r), genre_id: null, owner_name: r.owner_name })))
   })
 
   router.post('/books', async (req, res) => {
@@ -147,12 +157,47 @@ export function registerBookRoutes(router, cfg) {
     )
     const pr = await one('SELECT track_id, position_sec, speed, updated_at FROM book_progress WHERE user_id = ? AND playlist_id = ?', [u.id, id])
     res.json({
-      ...bookSummary({ ...b, n: items.length }),
+      ...withCover(bookSummary({ ...b, n: items.length })),
       owner_name: b.owner_name,
       mine: Number(b.owner_id) === u.id,
       items,
       progress: progressOut(pr),
     })
+  })
+
+  const coverUpload = multer({ dest: join(cfg.storageDir, 'tmp'), limits: { files: 1, fields: 2 } }).single('cover')
+  router.post('/books/:id/cover', (req, res, next) => {
+    coverUpload(req, res, async (err) => {
+      const c = req.file
+      const cleanup = () => (c ? fs.unlink(c.path).catch(() => {}) : null)
+      try {
+        if (err) throw new ApiError('upload_failed', 400)
+        const u = await requireUser(req)
+        const id = Number(req.params.id)
+        await ownBook(id, u.id)
+        if (!c) throw new ApiError('cover_missing', 422)
+        const coverErr = await coverError(c.path, c.size)
+        if (coverErr) throw new ApiError(coverErr, 422)
+        await fs.mkdir(coverDir, { recursive: true })
+        // Ghi ra file tạm rồi đổi tên: hỏng giữa chừng thì hình cũ vẫn còn.
+        const tmp = join(coverDir, `${randomBytes(8).toString('hex')}.tmp`)
+        await redrawCover(c.path, tmp)
+        await fs.rename(tmp, coverPath(id))
+        await cleanup()
+        res.json({ ok: true })
+      } catch (e) {
+        await cleanup()
+        next(e)
+      }
+    })
+  })
+
+  router.get('/books/:id/cover', async (req, res) => {
+    const u = await requireUser(req)
+    const id = Number(req.params.id)
+    await visibleBook(id, u.id)
+    if (!existsSync(coverPath(id))) throw new ApiError('not_found', 404)
+    await sendRanged(req, res, coverPath(id), 'image/jpeg', 'private, no-cache')
   })
 
   // Đổi công khai/riêng tư hoặc chuyển thể loại.
@@ -191,6 +236,7 @@ export function registerBookRoutes(router, cfg) {
       [id, u.id, id],
     )
     await query('DELETE FROM playlists WHERE id = ?', [id])
+    await fs.unlink(coverPath(id)).catch(() => {})
     for (const t of files) await purgeTrack(t, cfg)
     res.json({ ok: true })
   })

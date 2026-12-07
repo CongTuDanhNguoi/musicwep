@@ -24,12 +24,12 @@ export type Stats = { users: number; tracks: number; bytes_used: number; warn_by
 
 // Thư phòng (sách nói)
 export type Genre = { id: number; name: string; count: number }
-export type BookSummary = { id: number; name: string; genre_id: number | null; visibility: 'private' | 'members'; count: number; owner_name?: string; progress: { chapter: number; heard_at: string } | null }
+export type BookSummary = { id: number; name: string; genre_id: number | null; visibility: 'private' | 'members'; count: number; has_cover?: boolean; owner_name?: string; progress: { chapter: number; heard_at: string } | null }
 export type BookProgress = { track_id: number; position_sec: number; speed: number; updated_at: string }
 export type BookItem = { id: number; available: boolean; track: Track | null }
 export type BookDetail = {
   id: number; name: string; genre_id: number | null; visibility: 'private' | 'members'
-  owner_name: string; mine: boolean; items: BookItem[]; progress: BookProgress | null
+  owner_name: string; mine: boolean; has_cover?: boolean; items: BookItem[]; progress: BookProgress | null
 }
 
 export class ApiFail extends Error {
@@ -138,6 +138,11 @@ export const api = {
   createBook: (b: { name: string; genre_id: number | null; visibility: 'private' | 'members' }) => call<{ id: number }>('/books', json('POST', b)),
   moveBook: (id: number, genre_id: number | null) => call<{ ok: true }>('/books/' + id, json('PATCH', { genre_id })),
   deleteBook: (id: number) => call<{ ok: true }>('/books/' + id, { method: 'DELETE' }),
+  setBookCover: (id: number, file: File) => {
+    const f = new FormData()
+    f.append('cover', file)
+    return call<{ ok: true }>('/books/' + id + '/cover', { method: 'POST', body: f })
+  },
   book: (id: number) => call<BookDetail>('/books/' + id),
   sharedBooks: () => call<BookSummary[]>('/books/shared'),
   setBookVisibility: (id: number, visibility: 'private' | 'members') => call<{ ok: true }>('/books/' + id, json('PATCH', { visibility })),
@@ -154,6 +159,7 @@ export async function youtubeCover(id: string): Promise<File> {
 
 export const streamUrl = (id: number) => `/api/tracks/${id}/stream`
 export const coverUrl = (id: number) => `/api/tracks/${id}/cover`
+export const bookCoverUrl = (id: number) => `/api/books/${id}/cover`
 // v đổi mỗi lần người dùng đổi ảnh, để trình duyệt không dùng ảnh cũ.
 export const avatarUrl = (id: number, v: number) => `/api/users/${id}/avatar?v=${v}`
 
