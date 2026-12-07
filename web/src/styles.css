@@ -371,5 +371,36 @@ dialog.full { position: fixed; inset: 0; width: 100%; height: 100dvh; margin: 0;
 /* Nút hàng đợi ở thanh mini: có số bài còn lại. */
 .q-open { position: relative; }
 .q-count { position: absolute; top: 4px; right: 2px; min-width: 18px; height: 18px; padding: 0 4px; display: grid; place-items: center; background: var(--amber); color: #1b2328; font-size: 0.7rem; font-weight: 700; line-height: 1; }
-.toast .link { margin-left: 12px; min-height: 44px; padding: 0 6px; font-weight: 600; }
+.toast { display: flex; align-items: center; flex-wrap: wrap; gap: 0 8px; line-height: 1.35; }
+.toast .link { min-height: 44px; padding: 0 6px; font-weight: 600; }
 .toast { pointer-events: auto; }
+
+/* ---------- ô nhập số phút, ô tìm trong hàng đợi, thông báo trong bảng ---------- */
+.sleep-custom { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: end; margin: 4px 0 8px; }
+.sleep-custom label { display: grid; gap: 4px; font-weight: 600; }
+.sleep-custom input { min-height: 48px; font-size: 1.1rem; }
+.sleep-custom .btn { min-height: 48px; }
+.q-search { display: flex; align-items: center; gap: 8px; margin: 8px 0 4px; padding: 0 10px; min-height: 48px; border: 2px solid #8b7850; background: #f6efd9; color: var(--ink); }
+.q-search:focus-within { border-color: #7a4d0e; }
+.q-search input { flex: 1; min-width: 0; min-height: 44px; border: 0; background: none; color: inherit; font: inherit; outline: none; }
+.q-search .clear { min-width: 44px; min-height: 44px; background: none; border: 0; color: inherit; display: grid; place-items: center; }
+.q-empty { padding: 18px 4px; }
+.q-res { display: grid; align-content: center; gap: 0; padding: 6px 4px; }
+.q-res .q-t { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
+.q-res .q-o { font-weight: 400; font-size: 0.85rem; }
+.toasts.in-dlg { top: calc(env(safe-area-inset-top) + 12px); bottom: auto; z-index: 10; }
+
+/* ---------- máy tính: bảng nằm giữa màn hình, trình phát hai cột ---------- */
+@media (min-width: 768px) {
+  dialog.sheet { inset: 0; margin: auto; height: fit-content; width: min(92vw, 600px); max-height: 82dvh; border: 3px solid #8b7850; box-shadow: 8px 8px 0 rgba(0, 0, 0, 0.5); animation: pop 200ms var(--ease-out); }
+  .queue { max-height: 52dvh; }
+}
+@media (min-width: 900px) {
+  .np { max-width: 1000px; min-height: 100dvh; grid-template-columns: minmax(0, 420px) minmax(0, 1fr); column-gap: 56px; align-content: center; justify-items: stretch; }
+  .np header { grid-column: 1 / -1; }
+  .np-cover { grid-column: 1; grid-row: 2 / span 5; align-self: center; width: min(100%, 56dvh); justify-self: center; }
+  .np-info, .np-seek, .np-ctrl, .np-extra { grid-column: 2; }
+  .np-info { text-align: left; align-self: end; }
+  .np-ctrl { justify-content: flex-start; gap: 18px; }
+  .np-extra { justify-content: flex-start; align-self: start; }
+}

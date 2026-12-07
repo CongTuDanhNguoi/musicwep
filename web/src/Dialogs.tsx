@@ -7,6 +7,25 @@ type UiApi = {
   toast: (message: string, action?: { label: string; run: () => void }) => void
 }
 
+type ToastItem = { id: number; msg: string; action?: { label: string; run: () => void } }
+const ToastsCtx = createContext<{ toasts: ToastItem[]; dismiss: (id: number) => void }>({ toasts: [], dismiss: () => {} })
+
+// Hộp thoại modal nằm trên cùng màn hình và che mọi thứ khác, nên mỗi bảng tự mang một bản danh sách thông báo.
+function ToastList({ inDialog = false }: { inDialog?: boolean }) {
+  const { toasts, dismiss } = useContext(ToastsCtx)
+  if (inDialog && toasts.length === 0) return null
+  return (
+    <div className={'toasts' + (inDialog ? ' in-dlg' : '')} role="status" aria-live="polite">
+      {toasts.map((t) => (
+        <p key={t.id} className="toast">
+          {t.msg}
+          {t.action && <button className="link" onClick={() => { t.action!.run(); dismiss(t.id) }}>{t.action.label}</button>}
+        </p>
+      ))}
+    </div>
+  )
+}
+
 const Ui = createContext<UiApi>(null!)
 export const useUi = () => useContext(Ui)
 
@@ -24,6 +43,7 @@ export function Sheet({ open, onClose, title, variant = 'sheet', children }: { o
   return (
     <dialog ref={ref} className={variant} aria-label={title} onClose={onClose} onClick={(e) => { if (e.target === e.currentTarget) onClose() }}>
       {open && children}
+      {open && <ToastList inDialog />}
     </dialog>
   )
 }
@@ -31,7 +51,7 @@ export function Sheet({ open, onClose, title, variant = 'sheet', children }: { o
 export function UiProvider({ children }: { children: ReactNode }) {
   const [ask, setAsk] = useState<{ o: Ask; res: (v: boolean | string | null) => void } | null>(null)
   const [value, setValue] = useState('')
-  const [toasts, setToasts] = useState<{ id: number; msg: string; action?: { label: string; run: () => void } }[]>([])
+  const [toasts, setToasts] = useState<ToastItem[]>([])
 
   const confirm = useCallback((o: Omit<Ask, 'input'>) => new Promise<boolean>((res) => setAsk({ o, res: res as (v: boolean | string | null) => void })), [])
   const prompt = useCallback((o: Ask & { input: { label: string; value: string } }) => {
@@ -53,6 +73,7 @@ export function UiProvider({ children }: { children: ReactNode }) {
 
   return (
     <Ui.Provider value={{ confirm, prompt, toast }}>
+      <ToastsCtx.Provider value={{ toasts, dismiss: (id) => setToasts((t) => t.filter((x) => x.id !== id)) }}>
       {children}
       <Sheet open={!!ask} onClose={() => close(cancelValue)} title={ask?.o.title ?? ''} variant="modal">
         {ask && (
@@ -72,16 +93,8 @@ export function UiProvider({ children }: { children: ReactNode }) {
           </form>
         )}
       </Sheet>
-      <div className="toasts" role="status" aria-live="polite">
-        {toasts.map((t) => (
-          <p key={t.id} className="toast">
-            {t.msg}
-            {t.action && (
-              <button className="link" onClick={() => { t.action!.run(); setToasts((x) => x.filter((y) => y.id !== t.id)) }}>{t.action.label}</button>
-            )}
-          </p>
-        ))}
-      </div>
+      <ToastList />
+      </ToastsCtx.Provider>
     </Ui.Provider>
   )
 }

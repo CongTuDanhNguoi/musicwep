@@ -1,6 +1,7 @@
-import { useEffect, useRef } from 'react'
-import type { Track } from './api'
+import { useEffect, useRef, useState } from 'react'
+import { api, type Track } from './api'
 import { Icon } from './Icons'
+import { useQueue } from './QueueCtx'
 
 type Props = {
   list: Track[]
@@ -94,5 +95,53 @@ export function Queue({ list, index, upNext, onJump, onRemove, onReorder, onProm
       {upEnd + 1 < list.length && <h4>Tiếp theo từ danh sách</h4>}
       <ol>{range(upEnd + 1, list.length).map(row)}</ol>
     </div>
+  )
+}
+
+// Thân bảng hàng đợi: ô tìm kiếm để thêm bài từ toàn bộ thư viện, bỏ trống thì hiện hàng đợi.
+export function QueueView(p: Props) {
+  const [q, setQ] = useState('')
+  const [res, setRes] = useState<Track[] | null>(null)
+  const { enqueue, playNext } = useQueue()
+
+  useEffect(() => {
+    const term = q.trim()
+    if (!term) { setRes(null); return }
+    let alive = true
+    const t = setTimeout(() => {
+      api.tracks(term).then((r) => alive && setRes(r)).catch(() => alive && setRes([]))
+    }, 250)
+    return () => { alive = false; clearTimeout(t) }
+  }, [q])
+
+  return (
+    <>
+      <div className="q-search">
+        <Icon.Search />
+        <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm bài để thêm vào hàng đợi" aria-label="Tìm bài để thêm vào hàng đợi" enterKeyHint="search" />
+        {q && <button className="clear" onClick={() => setQ('')} aria-label="Xóa tìm kiếm"><Icon.Close /></button>}
+      </div>
+      {res === null ? (
+        <Queue {...p} />
+      ) : res.length === 0 ? (
+        <p className="muted q-empty">Không thấy bài nào cho "{q.trim()}".</p>
+      ) : (
+        <div className="queue">
+          <h4>Kết quả · {res.length}</h4>
+          <ol>
+            {res.map((t) => (
+              <li key={t.id}>
+                <span className="q-main q-res">
+                  <span className="q-t">{t.title}</span>
+                  <span className="muted q-o">{t.owner_name}</span>
+                </span>
+                <button className="ic q-btn" onClick={() => playNext(t)} aria-label={`Phát "${t.title}" tiếp theo`}><Icon.Top /></button>
+                <button className="ic q-btn" onClick={() => enqueue(t)} aria-label={`Thêm "${t.title}" vào hàng đợi`}><Icon.Plus /></button>
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
+    </>
   )
 }

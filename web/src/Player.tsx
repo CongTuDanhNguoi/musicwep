@@ -3,7 +3,7 @@ import { api, coverUrl, streamUrl, type Track } from './api'
 import { Sheet, useUi } from './Dialogs'
 import { Icon } from './Icons'
 import type { Repeat } from './queue'
-import { Queue } from './QueuePanel'
+import { QueueView } from './QueuePanel'
 import { Cover } from './TrackList'
 
 type Props = {
@@ -55,6 +55,7 @@ export function Player(p: Props) {
   const { toast } = useUi()
   // Hẹn giờ tắt: tắt sau N phút (mốc thời gian) hoặc khi hết bài đang phát.
   const [sleepOpen, setSleepOpen] = useState(false)
+  const [customMin, setCustomMin] = useState('')
   const [sleepAt, setSleepAt] = useState<number | null>(null)
   const [sleepEnd, setSleepEnd] = useState<number | null>(null) // id bài mà hẹn giờ sẽ dừng ở cuối
   const [now, setNow] = useState(Date.now())
@@ -266,7 +267,7 @@ export function Player(p: Props) {
       <Sheet open={queueOpen} onClose={() => setQueueOpen(false)} title="Hàng đợi">
         <div className="sheet-body">
           <h3 className="sheet-title">Hàng đợi</h3>
-          <Queue list={p.queue} index={p.index} upNext={p.upNext} onJump={p.onJump} onRemove={p.onRemove} onReorder={p.onReorder} onPromote={p.onPromote} onClearUp={p.onClearUp} />
+          <QueueView list={p.queue} index={p.index} upNext={p.upNext} onJump={p.onJump} onRemove={p.onRemove} onReorder={p.onReorder} onPromote={p.onPromote} onClearUp={p.onClearUp} />
         </div>
       </Sheet>
 
@@ -279,6 +280,18 @@ export function Player(p: Props) {
               <button key={m} className="btn" onClick={() => setTimer(m)}>{m} phút</button>
             ))}
           </div>
+          <form className="sleep-custom" onSubmit={(e) => {
+            e.preventDefault()
+            const n = Math.round(Number(customMin))
+            if (!Number.isFinite(n) || n < 1 || n > 720) toast('Nhập số phút từ 1 đến 720.')
+            else setTimer(n)
+          }}>
+            <label>
+              Nhập số phút
+              <input type="number" inputMode="numeric" min={1} max={720} step={1} value={customMin} onChange={(e) => setCustomMin(e.target.value)} placeholder="ví dụ 20" />
+            </label>
+            <button className="btn primary">Hẹn giờ</button>
+          </form>
           <button className="item" onClick={setTimerEnd}>Khi hết bài này</button>
           {(sleepAt !== null || sleepEnd !== null) && <button className="item danger" onClick={clearTimer}>Tắt hẹn giờ</button>}
         </div>
