@@ -1,7 +1,7 @@
 import { one, query, tx } from '../db.js'
 import { ApiError, requireUser } from '../http.js'
 import { trackPublic, trackVisible } from './tracks.js'
-import { MAX_PLAYLIST_TRACKS, validName } from '../validate.js'
+import { validName } from '../validate.js'
 
 async function ownPlaylist(id, uid) {
   const p = await one('SELECT * FROM playlists WHERE id = ? AND owner_id = ?', [id, uid])
@@ -72,7 +72,7 @@ export function registerPlaylistRoutes(router) {
     const id = Number(req.params.id)
     await ownPlaylist(id, u.id)
     const raw = req.body?.track_ids
-    if (!Array.isArray(raw) || raw.length > MAX_PLAYLIST_TRACKS) throw new ApiError('bad_request', 422)
+    if (!Array.isArray(raw)) throw new ApiError('bad_request', 422)
     const ids = [...new Set(raw)]
     if (ids.some((v) => !Number.isInteger(v) || v < 1)) throw new ApiError('bad_request', 422)
 

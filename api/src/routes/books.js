@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto'
-import { existsSync, promises as fs } from 'node:fs'
+import { existsSync, promises as fs, statSync } from 'node:fs'
 import { join } from 'node:path'
 import multer from 'multer'
 import { one, query, tx } from '../db.js'
@@ -71,7 +71,8 @@ export function registerBookRoutes(router, cfg) {
   // Bìa sách là file theo mã sách, không thêm cột nên không phải đổi cấu trúc database.
   const coverDir = join(cfg.storageDir, 'covers')
   const coverPath = (id) => join(coverDir, `book-${Number(id)}.jpg`)
-  const withCover = (b) => ({ ...b, has_cover: existsSync(coverPath(b.id)) })
+  // cover_v là giờ sửa file (0 = chưa có bìa): web gắn vào địa chỉ ảnh để đổi hình là tải lại ngay.
+  const withCover = (b) => ({ ...b, cover_v: Math.floor(statSync(coverPath(b.id), { throwIfNoEntry: false })?.mtimeMs ?? 0) })
 
   // ----- Thể loại -----
   router.get('/genres', async (req, res) => {

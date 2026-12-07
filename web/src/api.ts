@@ -24,12 +24,12 @@ export type Stats = { users: number; tracks: number; bytes_used: number; warn_by
 
 // Thư phòng (sách nói)
 export type Genre = { id: number; name: string; count: number }
-export type BookSummary = { id: number; name: string; genre_id: number | null; visibility: 'private' | 'members'; count: number; has_cover?: boolean; owner_name?: string; progress: { chapter: number; heard_at: string } | null }
+export type BookSummary = { id: number; name: string; genre_id: number | null; visibility: 'private' | 'members'; count: number; cover_v?: number; owner_name?: string; progress: { chapter: number; heard_at: string } | null }
 export type BookProgress = { track_id: number; position_sec: number; speed: number; updated_at: string }
 export type BookItem = { id: number; available: boolean; track: Track | null }
 export type BookDetail = {
   id: number; name: string; genre_id: number | null; visibility: 'private' | 'members'
-  owner_name: string; mine: boolean; has_cover?: boolean; items: BookItem[]; progress: BookProgress | null
+  owner_name: string; mine: boolean; cover_v?: number; items: BookItem[]; progress: BookProgress | null
 }
 
 export class ApiFail extends Error {
@@ -159,7 +159,7 @@ export async function youtubeCover(id: string): Promise<File> {
 
 export const streamUrl = (id: number) => `/api/tracks/${id}/stream`
 export const coverUrl = (id: number) => `/api/tracks/${id}/cover`
-export const bookCoverUrl = (id: number) => `/api/books/${id}/cover`
+export const bookCoverUrl = (id: number, v: number) => `/api/books/${id}/cover?v=${v}`
 // v đổi mỗi lần người dùng đổi ảnh, để trình duyệt không dùng ảnh cũ.
 export const avatarUrl = (id: number, v: number) => `/api/users/${id}/avatar?v=${v}`
 

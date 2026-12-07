@@ -49,7 +49,7 @@ export function registerTrackRoutes(router, cfg) {
   const tmpDir = join(cfg.storageDir, 'tmp')
   const upload = multer({
     dest: tmpDir,
-    limits: { files: 2, fields: 10, fileSize: 150 * 1024 * 1024 }, // sách nói dài nhất cỡ 150 MB
+    limits: { files: 2, fields: 10 }, // không giới hạn dung lượng, nên phải kiểm đăng nhập trước khi nhận file
   }).fields([
     { name: 'audio', maxCount: 1 },
     { name: 'cover', maxCount: 1 },
@@ -73,7 +73,8 @@ export function registerTrackRoutes(router, cfg) {
   })
 
   router.post('/tracks/upload', (req, res, next) => {
-    upload(req, res, async (err) => {
+    // Người lạ bị từ chối trước khi có byte nào ghi xuống đĩa.
+    requireUser(req).then(() => upload(req, res, async (err) => {
       const files = req.files || {}
       const cleanup = () => Promise.all(Object.values(files).flat().map((f) => fs.unlink(f.path).catch(() => {})))
       try {
@@ -131,7 +132,7 @@ export function registerTrackRoutes(router, cfg) {
         await cleanup()
         next(e)
       }
-    })
+    }), next)
   })
 
   router.patch('/tracks/:id', async (req, res) => {

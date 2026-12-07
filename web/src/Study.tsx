@@ -3,7 +3,6 @@ import { api, bookCoverUrl, errorText, uploadTrack, youtubeCover, type BookDetai
 import { Sheet, useUi } from './Dialogs'
 import { fmt } from './format'
 import { Icon } from './Icons'
-import { MAX_TRACKS } from './playlist'
 import { StudyScene } from './StudyScene'
 import { Empty, Skeleton } from './TrackList'
 import { youtubeId } from './youtube'
@@ -15,7 +14,6 @@ type Props = { onPlay: (list: Track[], i: number, opts: PlayOpts) => void }
 type Filter = 'all' | 'none' | number
 type Visibility = 'private' | 'members'
 
-const MAX_FILE = 150 * 1024 * 1024
 const AUDIO_EXT = /\.(mp3|m4a|m4b)$/i
 const COVERS = ['#7a2e24', '#2f4a3a', '#2c3d5c', '#6b4a24', '#4b2f4f', '#1f5150']
 const coverColor = (name: string) => COVERS[[...name].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7) % COVERS.length]
@@ -69,7 +67,7 @@ export function BookList({ mode, onOpen, onPlay }: { mode: 'mine' | 'heard'; onO
           {books.map((b) => (
             <li key={b.id}>
               <button className="row" onClick={() => void tap(b.id)}>
-                <BookCover name={b.name} size="small" image={b.has_cover ? bookCoverUrl(b.id) : undefined} />
+                <BookCover name={b.name} size="small" image={b.cover_v ? bookCoverUrl(b.id, b.cover_v) : undefined} />
                 <span className="meta">
                   <span className="name"><span className="clamp">{b.name}</span></span>
                   <span className="muted">
@@ -161,7 +159,7 @@ export function Study({ onPlay, initialId = null }: Props & { initialId?: number
 
       {last?.progress && (
         <button className="resume-card" onClick={resumeLast}>
-          <BookCover name={last.name} size="small" image={last.has_cover ? bookCoverUrl(last.id) : undefined} />
+          <BookCover name={last.name} size="small" image={last.cover_v ? bookCoverUrl(last.id, last.cover_v) : undefined} />
           <span className="meta">
             <span className="resume-label">Nghe tiếp</span>
             <span className="name clamp">{last.name}</span>
@@ -203,7 +201,7 @@ export function Study({ onPlay, initialId = null }: Props & { initialId?: number
             {shown.map((b) => (
               <li key={b.id}>
                 <button className="book" onClick={() => setOpenId(b.id)} aria-label={`Mở sách ${b.name}, ${b.count} chương`}>
-                  <BookCover name={b.name} image={b.has_cover ? bookCoverUrl(b.id) : undefined} />
+                  <BookCover name={b.name} image={b.cover_v ? bookCoverUrl(b.id, b.cover_v) : undefined} />
                   {b.progress && b.count > 0 && <span className="book-bar" aria-hidden="true"><span style={{ transform: `scaleX(${Math.min(1, b.progress.chapter / b.count)})` }} /></span>}
                   <span className="book-name clamp">{b.name}</span>
                   <span className="muted clamp">
@@ -245,18 +243,52 @@ function VisibilityPick({ value, onChange }: { value: Visibility; onChange: (v: 
   )
 }
 
+// Ô dán link YouTube: link đúng thì lấy ảnh bìa của video rồi giao cho onCover (null khi link đổi).
+function YoutubeCover(p: { label: string; onCover: (file: File | null) => void; onBusy?: (busy: boolean) => void }) {
+  const [link, setLink] = useState('')
+  const [error, setError] = useState('')
+  const wanted = useRef<string | null>(null) // mã video đang chờ ảnh, để ảnh về trễ không đè link mới
+
+  const pick = async (value: string) => {
+    setLink(value)
+    setError('')
+    const id = youtubeId(value)
+    if (id === wanted.current) return
+    wanted.current = id
+    p.onCover(null)
+    p.onBusy?.(!!id)
+    if (!id) return
+    try {
+      const file = await youtubeCover(id)
+      if (wanted.current === id) p.onCover(file)
+    } catch (e) {
+      if (wanted.current !== id) return
+      wanted.current = null
+      setError(errorText(e))
+    }
+    if (wanted.current === id || wanted.current === null) p.onBusy?.(false)
+  }
+
+  return (
+    <>
+      <label>
+        {p.label}
+        <input type="url" inputMode="url" value={link} onChange={(e) => void pick(e.target.value)} onBlur={() => { if (link.trim() && !youtubeId(link)) setError('Link YouTube chưa đúng.') }} placeholder="https://youtu.be/..." />
+      </label>
+      {error && <p className="error" role="alert">{error}</p>}
+    </>
+  )
+}
+
 function NewBook(p: { genres: Genre[]; genreId: number | null; visibility: Visibility; onClose: () => void; onDone: (id: number) => void }) {
   const { toast } = useUi()
   const [name, setName] = useState('')
   const [genreId, setGenreId] = useState(p.genreId)
   const [visibility, setVisibility] = useState(p.visibility)
   const [busy, setBusy] = useState(false)
-  const [link, setLink] = useState('')
   const [cover, setCover] = useState<File | null>(null)
   const [preview, setPreview] = useState('')
-  const [coverErr, setCoverErr] = useState('')
   const [fetching, setFetching] = useState(false)
-  const wanted = useRef<string | null>(null) // mã video đang chờ ảnh, để ảnh về trễ không đè link mới
 
   // FileReader (data:) thay vì blob: vì CSP của server chỉ cho phép data: với ảnh.
   useEffect(() => {
@@ -266,26 +298,6 @@ function NewBook(p: { genres: Genre[]; genreId: number | null; visibility: Visib
     r.readAsDataURL(cover)
     return () => r.abort()
   }, [cover])
-
-  const pickLink = async (value: string) => {
-    setLink(value)
-    setCoverErr('')
-    const id = youtubeId(value)
-    if (id === wanted.current) return
-    wanted.current = id
-    setCover(null)
-    setFetching(!!id)
-    if (!id) return
-    try {
-      const file = await youtubeCover(id)
-      if (wanted.current === id) setCover(file)
-    } catch (e) {
-      if (wanted.current !== id) return
-      wanted.current = null
-      setCoverErr(errorText(e))
-    }
-    if (wanted.current === id || wanted.current === null) setFetching(false)
-  }
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
@@ -317,12 +329,8 @@ function NewBook(p: { genres: Genre[]; genreId: number | null; visibility: Visib
           </label>
         )}
         <VisibilityPick value={visibility} onChange={setVisibility} />
-        <label>
-          Dán link YouTube để lấy ảnh bìa của video (không bắt buộc)
-          <input type="url" inputMode="url" value={link} onChange={(e) => void pickLink(e.target.value)} onBlur={() => { if (link.trim() && !youtubeId(link)) setCoverErr('Link YouTube chưa đúng.') }} placeholder="https://youtu.be/..." />
-        </label>
+        <YoutubeCover label="Dán link YouTube để lấy ảnh bìa của video (không bắt buộc)" onCover={setCover} onBusy={setFetching} />
         {preview && <img className="cover-prev" src={preview} width={96} height={96} alt="Xem trước hình bìa" />}
-        {coverErr && <p className="error" role="alert">{coverErr}</p>}
         <button className="btn primary" disabled={busy || fetching || !name.trim()}>Tạo sách và thêm chương</button>
       </form>
     </Sheet>
@@ -399,7 +407,7 @@ function BookView({ id, genres, onBack, onPlay }: { id: number; genres: Genre[];
     <section className="paper view study book-view" aria-label={detail.name}>
       {back}
       <div className="book-head">
-        <BookCover name={detail.name} size="big" image={detail.has_cover ? bookCoverUrl(detail.id) : undefined} />
+        <BookCover name={detail.name} size="big" image={detail.cover_v ? bookCoverUrl(detail.id, detail.cover_v) : undefined} />
         <div className="meta">
           <h2>{detail.name}</h2>
           <p className="muted">{mine ? 'Sách của tôi' : `Người đăng: ${detail.owner_name}`} · {detail.items.length} chương</p>
@@ -434,6 +442,11 @@ function BookView({ id, genres, onBack, onPlay }: { id: number; genres: Genre[];
           <button className="link danger" onClick={removeBook}>Xóa sách</button>
         </div>
       )}
+      {mine && (
+        <div className="book-link">
+          <YoutubeCover key={id} label="Dán link YouTube để lấy ảnh bìa của video" onCover={(file) => { if (file) void run(() => api.setBookCover(id, file), 'Đã đổi bìa sách.') }} />
+        </div>
+      )}
 
       {detail.items.length > 0 && (
         <ol className="chapters">
@@ -465,10 +478,11 @@ function ChapterUpload({ book, onAdded }: { book: BookDetail; onAdded: () => Pro
   const [rights, setRights] = useState(false)
   const [state, setState] = useState<{ n: number; total: number; pct: number } | null>(null)
   const input = useRef<HTMLInputElement>(null)
+  const [over, setOver] = useState(false)
 
   const pick = (list: File[]) => {
-    const ok = list.filter((f) => AUDIO_EXT.test(f.name) && f.size <= MAX_FILE)
-    if (ok.length < list.length) toast(`Bỏ qua ${list.length - ok.length} file: chỉ nhận mp3, m4a, m4b, tối đa 150 MB.`)
+    const ok = list.filter((f) => AUDIO_EXT.test(f.name))
+    if (ok.length < list.length) toast(`Bỏ qua ${list.length - ok.length} file: chỉ nhận mp3, m4a, m4b.`)
     setFiles(ok.sort((a, b) => a.name.localeCompare(b.name, 'vi', { numeric: true })))
   }
 
@@ -476,7 +490,6 @@ function ChapterUpload({ book, onAdded }: { book: BookDetail; onAdded: () => Pro
     e.preventDefault()
     if (!files.length || !rights || state) return
     const ids = book.items.map((it) => it.id)
-    if (ids.length + files.length > MAX_TRACKS) return toast(`Mỗi sách tối đa ${MAX_TRACKS} chương.`)
     let done = 0
     try {
       for (const file of files) {
@@ -507,9 +520,14 @@ function ChapterUpload({ book, onAdded }: { book: BookDetail; onAdded: () => Pro
 
   return (
     <form className="chapter-add" onSubmit={submit}>
-      <label className="drop">
+      <label
+        className={over ? 'drop over' : 'drop'}
+        onDragOver={(e) => { e.preventDefault(); setOver(true) }}
+        onDragLeave={() => setOver(false)}
+        onDrop={(e) => { e.preventDefault(); setOver(false); if (!state) pick([...e.dataTransfer.files]) }}
+      >
         <Icon.Plus />
-        <span>Thêm chương: chọn một hoặc nhiều file</span>
+        <span>Thêm chương: kéo thả hoặc chọn file</span>
         <span className="muted">mp3, m4a, m4b. Tên file thành tên chương, xếp theo số.</span>
         <input ref={input} type="file" multiple accept=".mp3,.m4a,.m4b,audio/mpeg,audio/mp4" disabled={!!state} onChange={(e) => pick([...(e.target.files ?? [])])} />
       </label>

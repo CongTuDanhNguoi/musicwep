@@ -1,5 +1,4 @@
 export const MAX_COVER_SIDE = 4000
-export const MAX_PLAYLIST_TRACKS = 500
 
 export function validUsername(s) {
   return /^[a-z0-9_]{3,20}$/.test(s)

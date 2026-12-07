@@ -2,7 +2,6 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { api, errorText, type Track } from './api'
 import { Sheet, useUi } from './Dialogs'
 import { Icon } from './Icons'
-import { MAX_TRACKS } from './playlist'
 
 type Row = { id: number; name: string; count: number; has: boolean }
 
@@ -36,7 +35,6 @@ export function AddToPlaylistSheet({ track, onClose }: { track: Track; onClose: 
     try {
       const ids = (await api.playlist(r.id)).items.map((i) => i.id)
       const has = ids.includes(track.id)
-      if (!has && ids.length >= MAX_TRACKS) return toast(`"${r.name}" đã đầy (${MAX_TRACKS} bài).`)
       await api.setPlaylistTracks(r.id, has ? ids.filter((x) => x !== track.id) : [...ids, track.id])
       setRows((rs) => rs && rs.map((x) => (x.id === r.id ? { ...x, has: !has, count: x.count + (has ? -1 : 1) } : x)))
       toast(has ? `Đã bỏ khỏi "${r.name}".` : `Đã thêm vào "${r.name}".`)

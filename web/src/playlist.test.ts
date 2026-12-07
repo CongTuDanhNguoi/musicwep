@@ -16,10 +16,8 @@ describe('playlist', () => {
     expect(addUnique([1, 2], 3)).toEqual([1, 2, 3])
     const l = [1, 2]
     expect(addUnique(l, 2)).toBe(l)
-    expect(addUnique(l, 3, 2)).toBe(l)
   })
   it('id không trùng, giữ thứ tự đầu tiên và cắt giới hạn', () => {
     expect(uniqueIds([3, 1, 3, 2, 1])).toEqual([3, 1, 2])
-    expect(uniqueIds([1, 2, 3, 4], 2)).toEqual([1, 2])
   })
 })
