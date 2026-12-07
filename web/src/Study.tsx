@@ -1,21 +1,43 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react'
 import { api, errorText, uploadTrack, type BookDetail, type BookSummary, type Genre, type Track } from './api'
-import { useUi } from './Dialogs'
+import { Sheet, useUi } from './Dialogs'
+import { fmt } from './format'
 import { Icon } from './Icons'
+import { MAX_TRACKS } from './playlist'
+import { StudyScene } from './StudyScene'
 import { Empty, Skeleton } from './TrackList'
 
-// Thư phòng: thể loại riêng; sách là danh sách chương có thứ tự, nghe tiếp đúng chỗ đã dừng.
+// Thư phòng: sách là danh sách chương có thứ tự, nghe tiếp đúng chỗ đã dừng.
 // Sách công khai thì mọi thành viên nghe được, giống bài nhạc công khai.
 export type PlayOpts = { book?: { id: number; speed: number }; resume?: { trackId: number; pos: number }; hold?: boolean }
 type Props = { onPlay: (list: Track[], i: number, opts: PlayOpts) => void }
 type Filter = 'all' | 'none' | number
+type Visibility = 'private' | 'members'
 
-const fmtSize = (n: number) => (n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`)
-const fmtTime = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
+const MAX_FILE = 150 * 1024 * 1024
+const AUDIO_EXT = /\.(mp3|m4a|m4b)$/i
+const COVERS = ['#7a2e24', '#2f4a3a', '#2c3d5c', '#6b4a24', '#4b2f4f', '#1f5150']
+const coverColor = (name: string) => COVERS[[...name].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7) % COVERS.length]
 
-// Bìa sách vẽ bằng khối: chữ đầu của tên sách trên nền gỗ. Không dùng hình người hay tranh có bản quyền.
-function BookCover({ name }: { name: string }) {
-  return <span className="book-cover" aria-hidden="true">{name.trim().charAt(0) || '書'}</span>
+// Bìa sách đóng chỉ kiểu cổ: màu theo tên, nhãn giấy ghi tên sách.
+function BookCover({ name, size }: { name: string; size?: 'small' | 'big' }) {
+  return (
+    <span className={`book-cover ${size ?? ''}`} style={{ '--c': coverColor(name) } as CSSProperties} aria-hidden="true">
+      <span className="book-slip">{size === 'small' ? name.trim().charAt(0) : name}</span>
+    </span>
+  )
+}
+
+// Gọi chung cho mọi nơi có nút "Nghe tiếp": phát cả sách từ chỗ đã dừng, hoặc từ đầu.
+export function startBook(b: BookDetail, onPlay: Props['onPlay'], from?: number) {
+  const list = b.items.flatMap((it) => (it.available && it.track ? [it.track] : []))
+  if (list.length === 0) return false
+  const speed = b.progress?.speed ?? 1
+  const at = list.findIndex((t) => t.id === b.progress?.track_id)
+  const i = from ?? Math.max(0, at)
+  const resume = b.progress && i === at ? { trackId: b.progress.track_id, pos: b.progress.position_sec } : undefined
+  onPlay(list, i, { book: { id: b.id, speed }, resume })
+  return true
 }
 
 export function Study({ onPlay }: Props) {
@@ -24,8 +46,10 @@ export function Study({ onPlay }: Props) {
   const [books, setBooks] = useState<BookSummary[]>([])
   const [shared, setShared] = useState<BookSummary[]>([])
   const [loaded, setLoaded] = useState(false)
+  const [tab, setTab] = useState<'mine' | 'public'>('mine')
   const [filter, setFilter] = useState<Filter>('all')
   const [openId, setOpenId] = useState<number | null>(null)
+  const [creating, setCreating] = useState(false)
 
   const load = useCallback(async () => {
     try {
@@ -33,15 +57,33 @@ export function Study({ onPlay }: Props) {
       setGenres(g)
       setBooks(b)
       setShared(s)
-      setLoaded(true)
     } catch (e) {
       toast(errorText(e))
+    } finally {
+      setLoaded(true)
     }
   }, [toast])
   useEffect(() => { void load() }, [load])
 
-  const shown = books.filter((b) => filter === 'all' || (filter === 'none' ? b.genre_id === null : b.genre_id === filter))
+  if (openId !== null) {
+    return <BookView id={openId} genres={genres} onBack={() => { setOpenId(null); void load() }} onPlay={onPlay} />
+  }
+
+  const mine = books.filter((b) => filter === 'all' || (filter === 'none' ? b.genre_id === null : b.genre_id === filter))
+  const open = [...books.filter((b) => b.visibility === 'members'), ...shared]
+  const shown = tab === 'mine' ? mine : open
   const current = typeof filter === 'number' ? genres.find((g) => g.id === filter) ?? null : null
+  // Sách nghe gần nhất, để một chạm là nghe tiếp.
+  const last = [...books, ...shared]
+    .filter((b) => b.progress)
+    .sort((a, b) => b.progress!.heard_at.localeCompare(a.progress!.heard_at))[0]
+
+  const resumeLast = async () => {
+    if (!last) return
+    try {
+      if (!startBook(await api.book(last.id), onPlay)) toast('Sách này chưa có chương nghe được.')
+    } catch (e) { toast(errorText(e)) }
+  }
 
   const addGenre = async () => {
     const name = await prompt({ title: 'Thêm thể loại', input: { label: 'Tên thể loại', value: '' }, ok: 'Thêm' })
@@ -52,251 +94,343 @@ export function Study({ onPlay }: Props) {
       setFilter(r.id)
     } catch (e) { toast(errorText(e)) }
   }
-
   const renameGenre = async () => {
     if (!current) return
     const name = await prompt({ title: 'Đổi tên thể loại', input: { label: 'Tên mới', value: current.name }, ok: 'Lưu' })
     if (!name?.trim()) return
     try { await api.renameGenre(current.id, name.trim()); await load() } catch (e) { toast(errorText(e)) }
   }
-
   const removeGenre = async () => {
     if (!current) return
-    const ok = await confirm({ title: `Xóa thể loại "${current.name}"?`, body: 'Các sách trong thể loại sẽ chuyển sang "Chưa phân loại". Sách không bị xóa.', ok: 'Xóa', danger: true })
+    const ok = await confirm({ title: `Xóa thể loại "${current.name}"?`, body: 'Sách không bị xóa, chỉ chuyển sang "Chưa phân loại".', ok: 'Xóa', danger: true })
     if (!ok) return
     try { await api.deleteGenre(current.id); setFilter('all'); await load() } catch (e) { toast(errorText(e)) }
   }
 
-  const addBook = async () => {
-    const name = await prompt({ title: 'Tạo sách mới', input: { label: 'Tên sách', value: '' }, ok: 'Tạo' })
-    if (!name?.trim()) return
-    try {
-      const r = await api.createBook(name.trim(), typeof filter === 'number' ? filter : null)
-      await load()
-      setOpenId(r.id)
-    } catch (e) { toast(errorText(e)) }
-  }
-
-  if (openId !== null) {
-    return <BookView id={openId} onBack={() => { setOpenId(null); void load() }} onPlay={onPlay} />
-  }
-
   return (
     <section className="study" aria-label="Thư phòng">
-      <div className="study-head">
-        <h2 className="study-title">Thư phòng</h2>
-        <div className="study-actions">
-          <button className="btn" onClick={addGenre}>Thêm thể loại</button>
-          <button className="btn primary" onClick={addBook}>Tạo sách</button>
-        </div>
-      </div>
+      <StudyScene />
 
-      <div className="chips" role="group" aria-label="Lọc theo thể loại">
-        <button aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>Tất cả <span>{books.length}</span></button>
-        {genres.map((g) => (
-          <button key={g.id} aria-pressed={filter === g.id} onClick={() => setFilter(g.id)}>{g.name} <span>{g.count}</span></button>
-        ))}
-        <button aria-pressed={filter === 'none'} onClick={() => setFilter('none')}>Chưa phân loại <span>{books.filter((b) => b.genre_id === null).length}</span></button>
-      </div>
-
-      {current && (
-        <div className="study-genre-tools">
-          <button className="link" onClick={renameGenre}>Đổi tên thể loại</button>
-          <button className="link danger" onClick={removeGenre}>Xóa thể loại</button>
-        </div>
+      {last?.progress && (
+        <button className="resume-card" onClick={resumeLast}>
+          <BookCover name={last.name} size="small" />
+          <span className="meta">
+            <span className="resume-label">Nghe tiếp</span>
+            <span className="name clamp">{last.name}</span>
+            <span className="muted">Chương {last.progress.chapter} / {last.count}</span>
+          </span>
+          <span className="resume-go"><Icon.Play /></span>
+        </button>
       )}
 
-      {!loaded ? <Skeleton /> : shown.length === 0 ? (
-        <Empty
-          title={books.length === 0 ? 'Thư phòng còn trống' : 'Thể loại này chưa có sách'}
-          text="Tạo một sách, rồi thêm các chương theo thứ tự. Ví dụ: Tam Quốc gồm 120 chương."
-          action="Tạo sách"
-          onAction={addBook}
-        />
-      ) : (
-        <ul className="shelf">
-          {shown.map((b) => <BookRow key={b.id} b={b} onOpen={() => setOpenId(b.id)} />)}
-        </ul>
-      )}
+      <div className="paper view">
+        <div className="seg" role="group" aria-label="Giá sách">
+          <button aria-pressed={tab === 'mine'} className={tab === 'mine' ? 'on' : ''} onClick={() => setTab('mine')}>Sách của tôi ({books.length})</button>
+          <button aria-pressed={tab === 'public'} className={tab === 'public' ? 'on' : ''} onClick={() => setTab('public')}>Công khai ({open.length})</button>
+        </div>
 
-      {loaded && shared.length > 0 && (
-        <>
-          <h3 className="study-sub">Sách công khai của thành viên</h3>
+        {tab === 'mine' && (
+          <>
+            <div className="chips" role="group" aria-label="Lọc theo thể loại">
+              <button aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>Tất cả</button>
+              {genres.map((g) => (
+                <button key={g.id} aria-pressed={filter === g.id} onClick={() => setFilter(g.id)}>{g.name} · {g.count}</button>
+              ))}
+              {genres.length > 0 && <button aria-pressed={filter === 'none'} onClick={() => setFilter('none')}>Chưa phân loại</button>}
+              <button className="chip-add" onClick={addGenre}>+ Thể loại</button>
+            </div>
+            {current && (
+              <div className="study-tools">
+                <button className="link" onClick={renameGenre}>Đổi tên thể loại</button>
+                <button className="link danger" onClick={removeGenre}>Xóa thể loại</button>
+              </div>
+            )}
+          </>
+        )}
+
+        {!loaded ? <Skeleton /> : shown.length === 0 && tab === 'public' ? (
+          <Empty title="Chưa có sách công khai" text="Tạo một sách và chọn Công khai để mọi người cùng nghe." action="Đăng sách" onAction={() => setCreating(true)} />
+        ) : (
           <ul className="shelf">
-            {shared.map((b) => <BookRow key={b.id} b={b} onOpen={() => setOpenId(b.id)} />)}
+            {shown.map((b) => (
+              <li key={b.id}>
+                <button className="book" onClick={() => setOpenId(b.id)} aria-label={`Mở sách ${b.name}, ${b.count} chương`}>
+                  <BookCover name={b.name} />
+                  {b.progress && b.count > 0 && <span className="book-bar" aria-hidden="true"><span style={{ transform: `scaleX(${Math.min(1, b.progress.chapter / b.count)})` }} /></span>}
+                  <span className="book-name clamp">{b.name}</span>
+                  <span className="muted clamp">
+                    {tab === 'public' ? `${b.owner_name ?? 'Của tôi'} · ` : ''}{b.count} chương{tab === 'mine' && b.visibility === 'members' ? ' · công khai' : ''}
+                  </span>
+                </button>
+              </li>
+            ))}
+            <li>
+              <button className="book add" onClick={() => setCreating(true)}>
+                <span className="book-cover blank" aria-hidden="true"><Icon.Plus /></span>
+                <span className="book-name">{tab === 'public' ? 'Đăng sách' : 'Sách mới'}</span>
+              </button>
+            </li>
           </ul>
-        </>
+        )}
+      </div>
+
+      {creating && (
+        <NewBook
+          genres={genres}
+          genreId={typeof filter === 'number' ? filter : null}
+          visibility={tab === 'public' ? 'members' : 'private'}
+          onClose={() => setCreating(false)}
+          onDone={(id) => { setCreating(false); setOpenId(id) }}
+        />
       )}
     </section>
   )
 }
 
-function BookRow({ b, onOpen }: { b: BookSummary; onOpen: () => void }) {
+function VisibilityPick({ value, onChange }: { value: Visibility; onChange: (v: Visibility) => void }) {
   return (
-    <li>
-      <button className="book" onClick={onOpen} aria-label={`Mở sách ${b.name}, ${b.count} chương`}>
-        <BookCover name={b.name} />
-        <span className="meta">
-          <span className="name clamp">{b.name}</span>
-          <span className="muted clamp">
-            {b.owner_name ? `${b.owner_name} · ` : ''}{b.count} chương{b.visibility === 'members' && !b.owner_name ? ' · công khai' : ''}
-          </span>
-        </span>
-        <Icon.Next />
-      </button>
-    </li>
+    <fieldset>
+      <legend>Ai nghe được?</legend>
+      <label className="inline"><input type="radio" name="book-vis" checked={value === 'private'} onChange={() => onChange('private')} /> Riêng tư: chỉ mình tôi</label>
+      <label className="inline"><input type="radio" name="book-vis" checked={value === 'members'} onChange={() => onChange('members')} /> Công khai: mọi thành viên</label>
+    </fieldset>
   )
 }
 
-function BookView({ id, onBack, onPlay }: { id: number; onBack: () => void; onPlay: Props['onPlay'] }) {
-  const { confirm, toast } = useUi()
-  const [detail, setDetail] = useState<BookDetail | null>(null)
-  const [title, setTitle] = useState('')
-  const [file, setFile] = useState<File | null>(null)
-  const [rights, setRights] = useState(false)
+function NewBook(p: { genres: Genre[]; genreId: number | null; visibility: Visibility; onClose: () => void; onDone: (id: number) => void }) {
+  const { toast } = useUi()
+  const [name, setName] = useState('')
+  const [genreId, setGenreId] = useState(p.genreId)
+  const [visibility, setVisibility] = useState(p.visibility)
   const [busy, setBusy] = useState(false)
-  const [pct, setPct] = useState(0)
-  const fileInput = useRef<HTMLInputElement>(null)
 
-  const load = useCallback(async () => {
-    try { setDetail(await api.book(id)) } catch (e) { toast(errorText(e)) }
-  }, [id, toast])
-  useEffect(() => { void load() }, [load])
-
-  if (!detail) return <Skeleton />
-
-  const mine = detail.mine
-  // Chỉ các chương còn xem được mới vào hàng nghe.
-  const playable = detail.items.flatMap((it) => (it.available && it.track ? [{ id: it.id, track: it.track }] : []))
-  const speed = detail.progress?.speed ?? 1
-  const resumeIdx = detail.progress ? playable.findIndex((it) => it.track.id === detail.progress?.track_id) : -1
-  const listOf = () => playable.map((it) => it.track)
-  const playFrom = (i: number, resume?: { trackId: number; pos: number }, hold = false) =>
-    onPlay(listOf(), i, { book: { id, speed }, resume, hold })
-
-  const addChapter = async (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault()
-    if (!file || !rights || busy) return
-    const t = title.trim()
-    if (!t) return toast('Nhập tên chương.')
+    if (!name.trim() || busy) return
     setBusy(true)
-    setPct(0)
     try {
-      const f = new FormData()
-      f.set('title', t)
-      // Chương của sách công khai cũng công khai, để thành viên khác nghe được.
-      f.set('visibility', detail.visibility)
-      f.set('kind', 'audio')
-      f.set('rights', '1')
-      f.set('audio', file)
-      const up = await uploadTrack(f, setPct).promise
-      // Giữ nguyên mọi chương hiện có (kể cả chương đã mất), chỉ thêm chương mới vào cuối.
-      await api.setPlaylistTracks(id, [...detail.items.map((it) => it.id), up.id])
-      setFile(null)
-      setTitle('')
-      setRights(false)
-      if (fileInput.current) fileInput.current.value = ''
-      toast(`Đã thêm chương: ${t}`)
-      await load()
+      p.onDone((await api.createBook({ name: name.trim(), genre_id: genreId, visibility })).id)
     } catch (err) {
       toast(errorText(err))
-    } finally {
       setBusy(false)
     }
   }
 
-  const removeChapter = async (itemId: number) => {
-    const ok = await confirm({ title: 'Bỏ chương này khỏi sách?', body: 'File vẫn còn trong thư viện của bạn.', ok: 'Bỏ', danger: true })
-    if (!ok) return
+  return (
+    <Sheet open onClose={p.onClose} title="Sách mới">
+      <form className="sheet-body" onSubmit={submit}>
+        <h3 className="sheet-title">Sách mới</h3>
+        <label>Tên sách<input value={name} onChange={(e) => setName(e.target.value)} maxLength={80} placeholder="ví dụ: Tam Quốc" autoFocus /></label>
+        {p.genres.length > 0 && (
+          <label>
+            Thể loại
+            <select value={genreId ?? ''} onChange={(e) => setGenreId(e.target.value ? Number(e.target.value) : null)}>
+              <option value="">Chưa phân loại</option>
+              {p.genres.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+            </select>
+          </label>
+        )}
+        <VisibilityPick value={visibility} onChange={setVisibility} />
+        <button className="btn primary" disabled={busy || !name.trim()}>Tạo sách và thêm chương</button>
+      </form>
+    </Sheet>
+  )
+}
+
+function BookView({ id, genres, onBack, onPlay }: { id: number; genres: Genre[]; onBack: () => void; onPlay: Props['onPlay'] }) {
+  const { confirm, prompt, toast } = useUi()
+  const [detail, setDetail] = useState<BookDetail | null>(null)
+  const [failed, setFailed] = useState(false)
+
+  const load = useCallback(async () => {
+    try { setDetail(await api.book(id)) } catch (e) { setFailed(true); toast(errorText(e)) }
+  }, [id, toast])
+  useEffect(() => { void load() }, [load])
+
+  const back = <button className="link back" onClick={onBack}>← Giá sách</button>
+  if (!detail) return <section className="paper view study">{back}{failed ? <p>Không mở được sách này.</p> : <Skeleton />}</section>
+
+  const mine = detail.mine
+  const resumeAt = detail.items.findIndex((it) => it.id === detail.progress?.track_id)
+  const playable = detail.items.filter((it) => it.available && it.track)
+  const run = async (fn: () => Promise<unknown>, ok?: string) => {
     try {
-      await api.setPlaylistTracks(id, detail.items.filter((it) => it.id !== itemId).map((it) => it.id))
+      await fn()
+      if (ok) toast(ok)
       await load()
     } catch (e) { toast(errorText(e)) }
   }
+  // Mở lại danh sách mới nhất trước khi phát, để vị trí nghe dở không bị cũ.
+  const play = async (itemId?: number) => {
+    try {
+      const fresh = await api.book(id)
+      const list = fresh.items.filter((it) => it.available && it.track)
+      startBook(fresh, onPlay, itemId === undefined ? undefined : Math.max(0, list.findIndex((it) => it.id === itemId)))
+      // Tô ngay chương vừa chọn, không đợi lần lưu vị trí đầu tiên.
+      const picked = itemId !== undefined && itemId !== fresh.progress?.track_id
+      setDetail(picked ? { ...fresh, progress: { track_id: itemId, position_sec: 0, speed: fresh.progress?.speed ?? 1, updated_at: '' } } : fresh)
+    } catch (e) { toast(errorText(e)) }
+  }
 
+  const rename = async () => {
+    const name = await prompt({ title: 'Đổi tên sách', input: { label: 'Tên sách', value: detail.name }, ok: 'Lưu' })
+    if (name?.trim()) await run(() => api.renamePlaylist(id, name.trim()))
+  }
   const toggleVisibility = async () => {
-    const next = detail.visibility === 'members' ? 'private' : 'members'
+    const next: Visibility = detail.visibility === 'members' ? 'private' : 'members'
     const ok = await confirm({
       title: next === 'members' ? 'Công khai sách này?' : 'Chuyển sách về riêng tư?',
-      body: next === 'members'
-        ? 'Mọi thành viên sẽ thấy sách và nghe được các chương của bạn trong sách này.'
-        : 'Chỉ bạn còn thấy sách. Các chương trong sách cũng chuyển về riêng tư.',
+      body: next === 'members' ? 'Mọi thành viên sẽ thấy sách và nghe được các chương.' : 'Chỉ bạn còn thấy sách và các chương.',
       ok: next === 'members' ? 'Công khai' : 'Riêng tư',
     })
+    if (ok) await run(() => api.setBookVisibility(id, next), next === 'members' ? 'Sách đã công khai.' : 'Sách đã về riêng tư.')
+  }
+  const removeBook = async () => {
+    const ok = await confirm({ title: `Xóa sách "${detail.name}"?`, body: 'Xóa cả file các chương. Không khôi phục được.', ok: 'Xóa sách', danger: true })
     if (!ok) return
-    try {
-      await api.setBookVisibility(id, next)
-      toast(next === 'members' ? 'Sách đã công khai.' : 'Sách đã chuyển về riêng tư.')
-      await load()
-    } catch (e) { toast(errorText(e)) }
+    try { await api.deleteBook(id); toast('Đã xóa sách.'); onBack() } catch (e) { toast(errorText(e)) }
+  }
+  const renameChapter = async (trackId: number, title: string) => {
+    const next = await prompt({ title: 'Đổi tên chương', input: { label: 'Tên chương', value: title }, ok: 'Lưu' })
+    if (next?.trim()) await run(() => api.patch(trackId, { title: next.trim() }))
+  }
+  const removeChapter = async (itemId: number, available: boolean) => {
+    const ok = await confirm({ title: 'Xóa chương này?', body: 'Xóa cả file âm thanh. Không khôi phục được.', ok: 'Xóa chương', danger: true })
+    if (!ok) return
+    await run(async () => {
+      await api.setPlaylistTracks(id, detail.items.filter((it) => it.id !== itemId).map((it) => it.id))
+      if (available) await api.remove(itemId)
+    }, 'Đã xóa chương.')
   }
 
   return (
-    <section className="study book-view" aria-label={detail.name}>
-      <button className="link back" onClick={onBack}>← Thư phòng</button>
+    <section className="paper view study book-view" aria-label={detail.name}>
+      {back}
       <div className="book-head">
-        <BookCover name={detail.name} />
-        <div>
-          <h2 className="study-title">{detail.name}</h2>
-          <p className="muted">{mine ? 'Sách của tôi' : `Của ${detail.owner_name}`} · {detail.items.length} chương{mine && detail.visibility === 'members' ? ' · công khai' : ''}</p>
+        <BookCover name={detail.name} size="big" />
+        <div className="meta">
+          <h2>{detail.name}</h2>
+          <p className="muted">{mine ? 'Sách của tôi' : `Người đăng: ${detail.owner_name}`} · {detail.items.length} chương</p>
+          {resumeAt >= 0 && (
+            <>
+              <span className="book-bar" aria-hidden="true"><span style={{ transform: `scaleX(${(resumeAt + 1) / detail.items.length})` }} /></span>
+              <p className="muted">Đang ở chương {resumeAt + 1}, phút {fmt(detail.progress!.position_sec)}</p>
+            </>
+          )}
         </div>
       </div>
 
+      {playable.length > 0 && (
+        <div className="btn-row">
+          <button className="btn primary grow" onClick={() => play()}><Icon.Play /> {resumeAt >= 0 ? 'Nghe tiếp' : 'Nghe từ đầu'}</button>
+          {resumeAt >= 0 && <button className="btn" onClick={() => play(playable[0].id)}>Từ đầu</button>}
+        </div>
+      )}
+
       {mine && (
-        <button className="link" onClick={toggleVisibility}>
-          {detail.visibility === 'members' ? 'Chuyển về riêng tư' : 'Công khai cho thành viên'}
-        </button>
+        <div className="study-tools">
+          <button className="switch" role="switch" aria-checked={detail.visibility === 'members'} onClick={toggleVisibility}>
+            <span aria-hidden="true" /> Công khai
+          </button>
+          <button className="link" onClick={rename}>Đổi tên</button>
+          {genres.length > 0 && (
+            <select aria-label="Thể loại của sách" value={detail.genre_id ?? ''} onChange={(e) => void run(() => api.moveBook(id, e.target.value ? Number(e.target.value) : null), 'Đã chuyển thể loại.')}>
+              <option value="">Chưa phân loại</option>
+              {genres.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+            </select>
+          )}
+          <button className="link danger" onClick={removeBook}>Xóa sách</button>
+        </div>
       )}
 
-      {resumeIdx >= 0 && detail.progress && (
-        <button className="btn primary wide" onClick={() => playFrom(resumeIdx, { trackId: detail.progress!.track_id, pos: detail.progress!.position_sec }, true)}>
-          Tiếp tục nghe: chương {resumeIdx + 1} · {fmtTime(detail.progress.position_sec)}
-        </button>
-      )}
-
-      {detail.items.length === 0 ? (
-        <Empty title="Sách chưa có chương" text={mine ? 'Thêm chương bên dưới, theo đúng thứ tự nghe.' : 'Sách này chưa có chương.'} />
-      ) : (
+      {detail.items.length > 0 && (
         <ol className="chapters">
           {detail.items.map((it, n) => (
-            <li key={it.id} className="chapter" data-on={resumeIdx >= 0 && playable[resumeIdx]?.id === it.id ? '1' : undefined}>
-              {it.available && it.track ? (
-                <button className="chapter-play" onClick={() => playFrom(playable.findIndex((x) => x.id === it.id))}>
-                  <span className="num">{n + 1}</span>
-                  <span className="clamp">{it.track.title}</span>
-                </button>
-              ) : (
-                <span className="chapter-play muted"><span className="num">{n + 1}</span> Không còn khả dụng</span>
-              )}
-              {mine && <button className="ic" onClick={() => removeChapter(it.id)} aria-label={`Bỏ chương ${n + 1}`}><Icon.Close /></button>}
+            <li key={it.id} className="chapter" data-on={n === resumeAt ? '1' : undefined}>
+              <button className="chapter-play" disabled={!it.available} onClick={() => play(it.id)}>
+                <span className="num">{n + 1}</span>
+                <span className="clamp">{it.track?.title ?? 'Không còn khả dụng'}</span>
+                {n < resumeAt && <span className="stamp" role="img" aria-label="Đã nghe">đã nghe</span>}
+              </button>
+              {mine && it.track && <button className="link" onClick={() => renameChapter(it.id, it.track!.title)} aria-label={`Đổi tên chương ${n + 1}`}>Sửa</button>}
+              {mine && <button className="ic" onClick={() => removeChapter(it.id, it.available)} aria-label={`Xóa chương ${n + 1}`}><Icon.Close /></button>}
             </li>
           ))}
         </ol>
       )}
 
-      {mine && (
-        <form className="chapter-add" onSubmit={addChapter}>
-          <h3 className="sheet-title">Thêm chương</h3>
-          <label>
-            File âm thanh (mp3, m4a, m4b, tối đa 150 MB)
-            <input
-              ref={fileInput} type="file" accept=".mp3,.m4a,.m4b,audio/mpeg,audio/mp4"
-              onChange={(e) => { const f = e.target.files?.[0] ?? null; setFile(f); if (f && !title) setTitle(f.name.replace(/\.(mp3|m4a|m4b)$/i, '')) }}
-            />
-          </label>
-          {file && <p className="muted">{file.name} · {fmtSize(file.size)}</p>}
-          <label>
-            Tên chương
-            <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} />
-          </label>
-          <label className="inline">
-            <input type="checkbox" checked={rights} onChange={(e) => setRights(e.target.checked)} /> Tôi có quyền đăng file này
-          </label>
-          <button className="btn primary" disabled={busy || !file || !rights || !title.trim()}>
-            {busy ? `Đang tải lên ${Math.round(pct * 100)}%` : 'Thêm vào sách'}
-          </button>
-        </form>
-      )}
+      {mine ? (
+        <ChapterUpload book={detail} onAdded={load} />
+      ) : detail.items.length === 0 && <Empty title="Sách chưa có chương" text="Người đăng chưa thêm chương nào." />}
     </section>
+  )
+}
+
+// Chọn nhiều file một lần: xếp theo số trong tên file, tải lần lượt, xong chương nào lưu chương đó.
+function ChapterUpload({ book, onAdded }: { book: BookDetail; onAdded: () => Promise<void> }) {
+  const { toast } = useUi()
+  const [files, setFiles] = useState<File[]>([])
+  const [rights, setRights] = useState(false)
+  const [state, setState] = useState<{ n: number; total: number; pct: number } | null>(null)
+  const input = useRef<HTMLInputElement>(null)
+
+  const pick = (list: File[]) => {
+    const ok = list.filter((f) => AUDIO_EXT.test(f.name) && f.size <= MAX_FILE)
+    if (ok.length < list.length) toast(`Bỏ qua ${list.length - ok.length} file: chỉ nhận mp3, m4a, m4b, tối đa 150 MB.`)
+    setFiles(ok.sort((a, b) => a.name.localeCompare(b.name, 'vi', { numeric: true })))
+  }
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault()
+    if (!files.length || !rights || state) return
+    const ids = book.items.map((it) => it.id)
+    if (ids.length + files.length > MAX_TRACKS) return toast(`Mỗi sách tối đa ${MAX_TRACKS} chương.`)
+    let done = 0
+    try {
+      for (const file of files) {
+        setState({ n: done + 1, total: files.length, pct: 0 })
+        const f = new FormData()
+        f.set('title', file.name.replace(AUDIO_EXT, '').slice(0, 120).trim() || `Chương ${ids.length + 1}`)
+        f.set('visibility', book.visibility)
+        f.set('kind', 'audio')
+        f.set('rights', '1')
+        f.set('audio', file)
+        const up = await uploadTrack(f, (pct) => setState({ n: done + 1, total: files.length, pct })).promise
+        ids.push(up.id)
+        await api.setPlaylistTracks(book.id, ids)
+        done++
+      }
+      toast(`Đã thêm ${done} chương.`)
+      setFiles([])
+      setRights(false)
+    } catch (err) {
+      toast(`${errorText(err)} Đã thêm ${done}/${files.length} chương.`)
+      setFiles(files.slice(done)) // còn lại để bấm tải tiếp
+    } finally {
+      setState(null)
+      if (input.current) input.current.value = ''
+      await onAdded()
+    }
+  }
+
+  return (
+    <form className="chapter-add" onSubmit={submit}>
+      <label className="drop">
+        <Icon.Plus />
+        <span>Thêm chương: chọn một hoặc nhiều file</span>
+        <span className="muted">mp3, m4a, m4b. Tên file thành tên chương, xếp theo số.</span>
+        <input ref={input} type="file" multiple accept=".mp3,.m4a,.m4b,audio/mpeg,audio/mp4" disabled={!!state} onChange={(e) => pick([...(e.target.files ?? [])])} />
+      </label>
+      {files.length > 0 && (
+        <>
+          <ol className="pending">{files.map((f) => <li key={f.name} className="clamp">{f.name.replace(AUDIO_EXT, '')}</li>)}</ol>
+          <label className="inline"><input type="checkbox" checked={rights} onChange={(e) => setRights(e.target.checked)} /> Tôi có quyền đăng các file này</label>
+          <button className="btn primary" disabled={!rights || !!state}>
+            {state ? `Đang tải ${state.n}/${state.total} · ${Math.round(state.pct * 100)}%` : `Tải ${files.length} chương`}
+          </button>
+          {state && <p className="muted">Giữ trang này mở đến khi tải xong.</p>}
+        </>
+      )}
+    </form>
   )
 }

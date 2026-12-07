@@ -103,10 +103,9 @@ export function Player(p: Props) {
       ms.setActionHandler('previoustrack', () => latest.current.onPrev())
       ms.setActionHandler('nexttrack', () => latest.current.onNext())
       ms.setActionHandler('seekto', (d) => { if (typeof d.seekTime === 'number') a.currentTime = d.seekTime })
-      if (latest.current.book) {
-        ms.setActionHandler('seekbackward', () => { a.currentTime = Math.max(0, a.currentTime - 15) })
-        ms.setActionHandler('seekforward', () => { a.currentTime = Math.min(a.duration || Infinity, a.currentTime + 15) })
-      }
+      const isBook = !!latest.current.book
+      ms.setActionHandler('seekbackward', isBook ? () => { a.currentTime = Math.max(0, a.currentTime - 15) } : null)
+      ms.setActionHandler('seekforward', isBook ? () => { a.currentTime = Math.min(a.duration || Infinity, a.currentTime + 15) } : null)
     }
   }, [track])
 
@@ -139,6 +138,13 @@ export function Player(p: Props) {
     a.currentTime = Math.max(0, Math.min(a.duration || Infinity, a.currentTime + d))
   }
 
+  // Không lưu khi chưa tua tới chỗ cũ hoặc vừa nạp bài (0 giây), kẻo ghi đè vị trí đang nghe dở.
+  const keepPlace = (id: number, t: number) => {
+    if (!latest.current.book || pendingSeek.current > 0 || t < 1) return
+    savedAt.current = t
+    latest.current.onProgress(id, t)
+  }
+
   const onTime = (a: HTMLAudioElement) => {
     const t = a.currentTime
     setPos(t)
@@ -148,10 +154,7 @@ export function Player(p: Props) {
       try { navigator.mediaSession.setPositionState({ duration: d, position: Math.min(t, d), playbackRate: a.playbackRate }) } catch { /* trình duyệt cũ */ }
     }
     // Sách: lưu vị trí mỗi 5 giây. Nhạc: ghi lịch sử khi nghe đủ 30 giây hoặc nửa bài. Rớt mạng thì thử lại sau 15 giây.
-    if (latest.current.book && track && Math.abs(t - savedAt.current) >= 5) {
-      savedAt.current = t
-      latest.current.onProgress(track.id, t)
-    }
+    if (track && Math.abs(t - savedAt.current) >= 5) keepPlace(track.id, t)
     if (!latest.current.book && track && !logged.current && d > 0 && t >= Math.min(30, d / 2) && Date.now() >= retryAt.current) {
       logged.current = true
       api.addHistory(track.id).catch(() => {
@@ -189,7 +192,7 @@ export function Player(p: Props) {
         onPause={(e) => {
           setPlaying(false)
           if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'paused'
-          if (latest.current.book && track) latest.current.onProgress(track.id, e.currentTarget.currentTime)
+          if (track) keepPlace(track.id, e.currentTarget.currentTime)
         }}
         onTimeUpdate={(e) => onTime(e.currentTarget)}
         onLoadedMetadata={(e) => {
@@ -211,10 +214,14 @@ export function Player(p: Props) {
               <span className="muted clamp">{track.owner_name}</span>
             </span>
           </button>
-          <button className="ic q-open" onClick={() => setQueueOpen(true)} aria-label={`Hàng đợi, còn ${Math.max(0, p.queue.length - p.index - 1)} bài`}>
-            <Icon.Queue />
-            {p.queue.length - p.index - 1 > 0 && <span className="q-count">{Math.min(99, p.queue.length - p.index - 1)}</span>}
-          </button>
+          {p.book ? (
+            <button className="ic skip" onClick={() => skip(-15)} aria-label="Lùi 15 giây">−15</button>
+          ) : (
+            <button className="ic q-open" onClick={() => setQueueOpen(true)} aria-label={`Hàng đợi, còn ${Math.max(0, p.queue.length - p.index - 1)} bài`}>
+              <Icon.Queue />
+              {p.queue.length - p.index - 1 > 0 && <span className="q-count">{Math.min(99, p.queue.length - p.index - 1)}</span>}
+            </button>
+          )}
           <button className="ic play" onClick={toggle} aria-label={playing ? 'Tạm dừng' : 'Phát'}><PlayPause playing={playing} /></button>
           <button className="ic" onClick={p.onNext} disabled={!p.canNext} aria-label="Bài sau"><Icon.Next /></button>
           <span className="mini-bar" style={{ transform: `scaleX(${progress})` }} aria-hidden="true" />
@@ -263,13 +270,10 @@ export function Player(p: Props) {
               </div>
             )}
             <div className="np-extra">
-              {p.book ? (
-                <button className="link" onClick={() => p.onSpeed(nextSpeed)} aria-label={`Tốc độ ${speed} lần, bấm để đổi`}>Tốc độ {speed}×</button>
-              ) : (
-                <button className="link" aria-haspopup="dialog" onClick={() => setQueueOpen(true)}>
-                  Hàng đợi ({p.queue.length})
-                </button>
-              )}
+              {p.book && <button className="link" onClick={() => p.onSpeed(nextSpeed)} aria-label={`Tốc độ ${speed} lần, bấm để đổi`}>Tốc độ {speed}×</button>}
+              <button className="link" aria-haspopup="dialog" onClick={() => setQueueOpen(true)}>
+                {p.book ? 'Mục lục' : 'Hàng đợi'} ({p.queue.length})
+              </button>
               {!p.book && <button className="link" aria-haspopup="dialog" onClick={() => setPlOpen(true)}>Playlist</button>}
               <button className="link" aria-pressed={timer.sleepAt !== null || timer.sleepEnd === track.id} onClick={() => setSleepOpen(true)}>
                 Hẹn giờ{timer.sleepAt !== null ? ` · ${fmt(timer.sleepLeft)}` : timer.sleepEnd === track.id ? ' · hết bài' : ''}
@@ -281,10 +285,23 @@ export function Player(p: Props) {
 
       {plOpen && track && <AddToPlaylistSheet track={track} onClose={() => setPlOpen(false)} />}
 
-      <Sheet open={queueOpen} onClose={() => setQueueOpen(false)} title="Hàng đợi">
+      <Sheet open={queueOpen} onClose={() => setQueueOpen(false)} title={p.book ? 'Mục lục' : 'Hàng đợi'}>
         <div className="sheet-body">
-          <h3 className="sheet-title">Hàng đợi</h3>
-          <QueueView list={p.queue} index={p.index} upNext={p.upNext} onJump={p.onJump} onRemove={p.onRemove} onReorder={p.onReorder} onPromote={p.onPromote} onClearUp={p.onClearUp} />
+          <h3 className="sheet-title">{p.book ? 'Mục lục' : 'Hàng đợi'}</h3>
+          {p.book ? (
+            <ol className="chapters">
+              {p.queue.map((t, i) => (
+                <li key={t.id} className="chapter" data-on={i === p.index ? '1' : undefined}>
+                  <button className="chapter-play" aria-current={i === p.index ? 'true' : undefined} onClick={() => { p.onJump(i); setQueueOpen(false) }}>
+                    <span className="num">{i + 1}</span>
+                    <span className="clamp">{t.title}</span>
+                  </button>
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <QueueView list={p.queue} index={p.index} upNext={p.upNext} onJump={p.onJump} onRemove={p.onRemove} onReorder={p.onReorder} onPromote={p.onPromote} onClearUp={p.onClearUp} />
+          )}
         </div>
       </Sheet>
 

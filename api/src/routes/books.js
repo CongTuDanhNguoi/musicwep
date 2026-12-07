@@ -1,6 +1,6 @@
 import { one, query, tx } from '../db.js'
 import { ApiError, requireUser } from '../http.js'
-import { trackPublic, trackVisible } from './tracks.js'
+import { purgeTrack, trackPublic, trackVisible } from './tracks.js'
 import { validName } from '../validate.js'
 
 // Thư phòng: thể loại riêng của từng người; sách là danh sách chương có thứ tự.
@@ -40,7 +40,29 @@ const genreName = (v) => {
 const progressOut = (pr) =>
   pr ? { track_id: Number(pr.track_id), position_sec: Number(pr.position_sec), speed: Number(pr.speed), updated_at: pr.updated_at } : null
 
-export function registerBookRoutes(router) {
+// Danh sách sách kèm chỗ người đang xem đã nghe tới (để có nút "Nghe tiếp").
+// position trong playlist_tracks đếm từ 0.
+const listBooks = (uid, where, args) =>
+  query(
+    `SELECT p.id, p.name, p.genre_id, p.visibility, u.display_name AS owner_name,
+            (SELECT COUNT(*) FROM playlist_tracks x WHERE x.playlist_id = p.id) AS n,
+            cur.position AS cur_pos, bp.updated_at AS heard_at
+     FROM playlists p JOIN users u ON u.id = p.owner_id
+     LEFT JOIN book_progress bp ON bp.playlist_id = p.id AND bp.user_id = ?
+     LEFT JOIN playlist_tracks cur ON cur.playlist_id = p.id AND cur.track_id = bp.track_id
+     WHERE p.kind = 'book' AND ${where}
+     ORDER BY p.created_at DESC, p.id DESC LIMIT 500`,
+    [uid, ...args],
+  )
+
+const listItem = (r) => ({
+  ...bookSummary(r),
+  progress: r.cur_pos === null ? null : { chapter: Number(r.cur_pos) + 1, heard_at: r.heard_at },
+})
+
+const visibilityOf = (v) => (v === 'members' ? 'members' : 'private')
+
+export function registerBookRoutes(router, cfg) {
   // ----- Thể loại -----
   router.get('/genres', async (req, res) => {
     const u = await requireUser(req)
@@ -84,27 +106,14 @@ export function registerBookRoutes(router) {
   // ----- Sách của tôi -----
   router.get('/books', async (req, res) => {
     const u = await requireUser(req)
-    const rows = await query(
-      `SELECT p.id, p.name, p.genre_id, p.visibility, COUNT(pt.track_id) AS n
-       FROM playlists p LEFT JOIN playlist_tracks pt ON pt.playlist_id = p.id
-       WHERE p.owner_id = ? AND p.kind = 'book'
-       GROUP BY p.id, p.name, p.genre_id, p.visibility ORDER BY p.created_at DESC, p.id DESC`,
-      [u.id],
-    )
-    res.json(rows.map(bookSummary))
+    res.json((await listBooks(u.id, 'p.owner_id = ?', [u.id])).map(listItem))
   })
 
   // ----- Sách công khai của thành viên khác (đăng trước route /books/:id) -----
   router.get('/books/shared', async (req, res) => {
     const u = await requireUser(req)
-    const rows = await query(
-      `SELECT p.id, p.name, p.genre_id, p.visibility, u.display_name AS owner_name, COUNT(pt.track_id) AS n
-       FROM playlists p JOIN users u ON u.id = p.owner_id LEFT JOIN playlist_tracks pt ON pt.playlist_id = p.id
-       WHERE p.kind = 'book' AND p.visibility = 'members' AND p.owner_id <> ?
-       GROUP BY p.id, p.name, p.genre_id, p.visibility, u.display_name ORDER BY p.created_at DESC, p.id DESC`,
-      [u.id],
-    )
-    res.json(rows.map((r) => ({ ...bookSummary(r), owner_name: r.owner_name })))
+    const rows = await listBooks(u.id, "p.visibility = 'members' AND p.owner_id <> ?", [u.id])
+    res.json(rows.map((r) => ({ ...listItem(r), genre_id: null, owner_name: r.owner_name })))
   })
 
   router.post('/books', async (req, res) => {
@@ -116,7 +125,7 @@ export function registerBookRoutes(router) {
       genreId = Number(req.body.genre_id)
       await ownGenre(genreId, u.id)
     }
-    const r = await query("INSERT INTO playlists (owner_id, name, kind, genre_id) VALUES (?, ?, 'book', ?)", [u.id, name, genreId])
+    const r = await query("INSERT INTO playlists (owner_id, name, kind, genre_id, visibility) VALUES (?, ?, 'book', ?, ?)", [u.id, name, genreId, visibilityOf(req.body?.visibility)])
     res.status(201).json({ id: Number(r.insertId) })
   })
 
@@ -146,14 +155,19 @@ export function registerBookRoutes(router) {
     })
   })
 
-  // Bật/tắt công khai. Khi công khai, các chương của chủ sách cũng thành công khai để người khác nghe được.
+  // Đổi công khai/riêng tư hoặc chuyển thể loại.
+  // Khi công khai, các chương của chủ sách cũng thành công khai để người khác nghe được.
   router.patch('/books/:id', async (req, res) => {
     const u = await requireUser(req)
     const id = Number(req.params.id)
     await ownBook(id, u.id)
-    const vis = req.body?.visibility
-    if (vis !== 'members' && vis !== 'private') throw new ApiError('bad_request', 422)
+    const { visibility: vis, genre_id: gid } = req.body ?? {}
+    if (vis === undefined && gid === undefined) throw new ApiError('bad_request', 422)
+    if (vis !== undefined && vis !== 'members' && vis !== 'private') throw new ApiError('bad_request', 422)
+    if (gid !== undefined && gid !== null) await ownGenre(Number(gid), u.id)
     await tx(async (q) => {
+      if (gid !== undefined) await q('UPDATE playlists SET genre_id = ? WHERE id = ?', [gid === null ? null : Number(gid), id])
+      if (vis === undefined) return
       await q('UPDATE playlists SET visibility = ? WHERE id = ?', [vis, id])
       await q(
         `UPDATE tracks t JOIN playlist_tracks pt ON pt.track_id = t.id
@@ -164,11 +178,20 @@ export function registerBookRoutes(router) {
     res.json({ ok: true })
   })
 
+  // Xóa sách: xóa luôn file các chương của chủ sách (chương không hiện ở thư viện nhạc nên để lại là rác trên đĩa),
+  // trừ chương còn nằm trong sách khác.
   router.delete('/books/:id', async (req, res) => {
     const u = await requireUser(req)
     const id = Number(req.params.id)
     await ownBook(id, u.id)
+    const files = await query(
+      `SELECT t.* FROM playlist_tracks pt JOIN tracks t ON t.id = pt.track_id
+       WHERE pt.playlist_id = ? AND t.owner_id = ? AND t.kind = 'audio' AND t.deleted_at IS NULL
+         AND NOT EXISTS (SELECT 1 FROM playlist_tracks o WHERE o.track_id = t.id AND o.playlist_id <> ?)`,
+      [id, u.id, id],
+    )
     await query('DELETE FROM playlists WHERE id = ?', [id])
+    for (const t of files) await purgeTrack(t, cfg)
     res.json({ ok: true })
   })
 

@@ -51,7 +51,7 @@ export async function createApp(cfg) {
   registerTrackRoutes(api, cfg)
   registerPlaylistRoutes(api)
   registerHistoryRoutes(api)
-  registerBookRoutes(api)
+  registerBookRoutes(api, cfg)
   registerAdminRoutes(api, cfg)
   registerAvatarRoutes(api, cfg)
   api.use((req, res, next) => next(new ApiError('not_found', 404)))

@@ -10,6 +10,7 @@ import { History } from './History'
 import { Icon } from './Icons'
 import { Playlists } from './Playlists'
 import { Study, type PlayOpts } from './Study'
+import { HouseMark } from './StudyScene'
 import { QueueCtx } from './QueueCtx'
 import { Player } from './Player'
 import { clearUpNext, emptyQueue, goBack, insertMany, insertNext, jumpTo, nextIndex, nextRepeat, promote, prune, removeAt, reorderManual, startQueue, takeUpNext, type QueueState, type Repeat } from './queue'
@@ -35,7 +36,8 @@ export function App() {
   const [shuffle, setShuffle] = useState(false)
   const [repeat, setRepeat] = useState<Repeat>('off')
   const [hold, setHold] = useState(false) // hàng đợi vừa khôi phục sau khi tải lại: chưa tự phát
-  const [book, setBook] = useState<{ id: number; speed: number } | null>(null) // đang nghe sách nào (Thư phòng)
+  // Sách đang nghe và id các chương của nó: bài nhạc chen vào hàng đợi vẫn phát như nhạc.
+  const [book, setBook] = useState<{ id: number; speed: number; ids: number[] } | null>(null)
   const [resume, setResume] = useState<{ trackId: number; pos: number } | null>(null) // vị trí cần tua tới khi mở sách
   const [hydrated, setHydrated] = useState(false)
   const [account, setAccount] = useState(false)
@@ -80,6 +82,8 @@ export function App() {
     setTracks([])
     setLoaded(false)
     setQs(emptyQueue())
+    setBook(null)
+    setHydrated(false)
     setTab('explore')
     setQ('')
   }
@@ -87,22 +91,25 @@ export function App() {
   const play = (list: Track[], i: number, shuffleOn?: boolean, opts?: PlayOpts) => {
     setHold(!!opts?.hold)
     if (shuffleOn !== undefined) setShuffle(shuffleOn)
-    setBook(opts?.book ?? null)
+    setBook(opts?.book ? { ...opts.book, ids: list.map((t) => t.id) } : null)
     setResume(opts?.resume ?? null)
     setQs(startQueue(list, i))
   }
 
+  const playingId = queue[index]?.id
+  const activeBook = book && playingId !== undefined && book.ids.includes(playingId) ? book : null
   // Lưu vị trí sách: lỗi mạng thì bỏ qua, lần lưu sau sẽ ghi đè.
   const saveProgress = (trackId: number, pos: number) => {
-    if (!book) return
-    api.saveBookProgress(book.id, { track_id: trackId, position_sec: pos, speed: book.speed }).catch(() => {})
+    if (!activeBook) return
+    api.saveBookProgress(activeBook.id, { track_id: trackId, position_sec: pos, speed: activeBook.speed }).catch(() => {})
   }
   const setSpeed = (s: number) => setBook((b) => (b ? { ...b, speed: s } : b))
 
   // Bỏ khỏi hàng đợi mọi bài không còn xem được (đã xóa, đã chuyển riêng tư); bài đang phát mất thì dừng hẳn.
-  const refreshAvailable = async (known?: Track[]) => {
+  const refreshAvailable = async (known?: Track[], chapters: number[] = book?.ids ?? []) => {
     try {
-      const ids = new Set((known ?? (await api.tracks(''))).map((t) => t.id))
+      // Danh sách nhạc không chứa chương sách, nên phải giữ riêng các chương đang nghe.
+      const ids = new Set([...(known ?? (await api.tracks(''))).map((t) => t.id), ...chapters])
       setQs((s) => {
         const cur = s.list[s.index]
         if (cur && !ids.has(cur.id)) return emptyQueue()
@@ -117,11 +124,23 @@ export function App() {
     try {
       const d = JSON.parse(localStorage.getItem(`ncp.queue.${user.id}`) ?? 'null')
       if (d && Array.isArray(d.list) && d.list[d.index]) {
-        setQs({ list: d.list, index: d.index, upNext: Number(d.upNext) || 0, trail: Array.isArray(d.trail) ? d.trail : [] })
+        const saved = d.book && Array.isArray(d.book.ids) ? d.book : null
+        const restore = () => {
+          setQs({ list: d.list, index: d.index, upNext: Number(d.upNext) || 0, trail: Array.isArray(d.trail) ? d.trail : [] })
+          void refreshAvailable(undefined, saved?.ids ?? [])
+        }
         setShuffle(!!d.shuffle)
         setRepeat(d.repeat === 'all' || d.repeat === 'one' ? d.repeat : 'off')
         setHold(true)
-        void refreshAvailable()
+        if (!saved) restore()
+        else {
+          // Đang nghe sách: lấy lại vị trí trên máy chủ trước khi nạp chương, để nghe tiếp đúng chỗ.
+          setBook(saved)
+          api.book(saved.id)
+            .then((b) => { if (b.progress) setResume({ trackId: b.progress.track_id, pos: b.progress.position_sec }) })
+            .catch(() => {})
+            .finally(restore)
+        }
       }
     } catch { /* dữ liệu hỏng: bỏ qua */ }
     setHydrated(true)
@@ -133,9 +152,9 @@ export function App() {
     const key = `ncp.queue.${user.id}`
     try {
       if (qs.list.length === 0) localStorage.removeItem(key)
-      else localStorage.setItem(key, JSON.stringify({ ...qs, shuffle, repeat }))
+      else localStorage.setItem(key, JSON.stringify({ ...qs, shuffle, repeat, book }))
     } catch { /* hết chỗ lưu: bỏ qua */ }
-  }, [qs, shuffle, repeat, user, hydrated])
+  }, [qs, shuffle, repeat, book, user, hydrated])
 
   // Mọi thao tác sửa hàng đợi đều cho phép hoàn tác trong vài giây.
   const edit = (next: QueueState<Track>, msg: string) => {
@@ -200,8 +219,8 @@ export function App() {
       <div className="app">
         <header className="top enter">
           <Logo />
-          <button className="home-btn" onClick={() => { setTab('library'); setSub('books') }} aria-label="Mở Thư phòng" title="Thư phòng">
-            <svg viewBox="0 0 16 16" width="28" height="28" shape-rendering="crispEdges" aria-hidden="true"><path d="M8 2 L15 8 H13 V14 H9.5 V10.5 H6.5 V14 H3 V8 H1 Z" fill="currentColor" /></svg>
+          <button className="home-btn" data-on={tab === 'library' && sub === 'books' ? '1' : undefined} onClick={() => { setTab('library'); setSub('books') }} aria-label="Mở Thư phòng" title="Thư phòng">
+            <HouseMark />
           </button>
           <button className="avatar" onClick={() => setAccount(true)} aria-label={`Tài khoản của ${user.display_name}`} aria-haspopup="dialog">
             <Avatar key={avatarUrl(user.id, avatarV)} name={user.display_name} src={avatarUrl(user.id, avatarV)} className="avatar-img" />
@@ -284,7 +303,7 @@ export function App() {
           onPlayed={() => setHold(false)}
           onShuffle={() => setShuffle(!shuffle)}
           onRepeat={() => setRepeat(nextRepeat(repeat))}
-          book={book}
+          book={activeBook}
           resume={resume}
           onProgress={saveProgress}
           onSpeed={setSpeed}

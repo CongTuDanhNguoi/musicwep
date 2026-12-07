@@ -24,7 +24,7 @@ export type Stats = { users: number; tracks: number; bytes_used: number; warn_by
 
 // Thư phòng (sách nói)
 export type Genre = { id: number; name: string; count: number }
-export type BookSummary = { id: number; name: string; genre_id: number | null; visibility: 'private' | 'members'; count: number; owner_name?: string }
+export type BookSummary = { id: number; name: string; genre_id: number | null; visibility: 'private' | 'members'; count: number; owner_name?: string; progress: { chapter: number; heard_at: string } | null }
 export type BookProgress = { track_id: number; position_sec: number; speed: number; updated_at: string }
 export type BookItem = { id: number; available: boolean; track: Track | null }
 export type BookDetail = {
@@ -128,7 +128,9 @@ export const api = {
   renameGenre: (id: number, name: string) => call<{ ok: true }>('/genres/' + id, json('PATCH', { name })),
   deleteGenre: (id: number) => call<{ ok: true }>('/genres/' + id, { method: 'DELETE' }),
   books: () => call<BookSummary[]>('/books'),
-  createBook: (name: string, genre_id: number | null) => call<{ id: number }>('/books', json('POST', { name, genre_id })),
+  createBook: (b: { name: string; genre_id: number | null; visibility: 'private' | 'members' }) => call<{ id: number }>('/books', json('POST', b)),
+  moveBook: (id: number, genre_id: number | null) => call<{ ok: true }>('/books/' + id, json('PATCH', { genre_id })),
+  deleteBook: (id: number) => call<{ ok: true }>('/books/' + id, { method: 'DELETE' }),
   book: (id: number) => call<BookDetail>('/books/' + id),
   sharedBooks: () => call<BookSummary[]>('/books/shared'),
   setBookVisibility: (id: number, visibility: 'private' | 'members') => call<{ ok: true }>('/books/' + id, json('PATCH', { visibility })),
