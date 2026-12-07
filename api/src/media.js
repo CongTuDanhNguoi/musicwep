@@ -10,15 +10,21 @@ async function loadSharp() {
   return sharpLib
 }
 
-// Trả về mã lỗi, hoặc null nếu file là mp3 thật.
-export async function audioError(path, origName, size) {
+// Âm thanh: nhạc chỉ mp3; sách nói thêm m4a và m4b (họ MP4: có khối 'ftyp' ở byte 4).
+// Trả về mã lỗi, hoặc null nếu file đúng định dạng.
+export async function audioError(path, origName, size, kind = 'music') {
   if (!size) return 'audio_empty'
-  if (extname(origName).toLowerCase() !== '.mp3') return 'audio_type'
+  const ext = extname(origName).toLowerCase()
+  const allowed = kind === 'audio' ? ['.mp3', '.m4a', '.m4b'] : ['.mp3']
+  if (!allowed.includes(ext)) return 'audio_type'
   const fh = await fs.open(path, 'r')
   try {
-    const head = Buffer.alloc(4)
-    const { bytesRead } = await fh.read(head, 0, 4, 0)
-    return isMp3Head(head.subarray(0, bytesRead)) ? null : 'audio_type'
+    const head = Buffer.alloc(12)
+    const { bytesRead } = await fh.read(head, 0, 12, 0)
+    const h = head.subarray(0, bytesRead)
+    const isMp4 = h.length >= 8 && h.subarray(4, 8).toString('latin1') === 'ftyp'
+    if (ext === '.mp3') return isMp3Head(h.subarray(0, 4)) ? null : 'audio_type'
+    return isMp4 ? null : 'audio_type'
   } finally {
     await fh.close()
   }

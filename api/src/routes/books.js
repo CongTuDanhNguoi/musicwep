@@ -1,0 +1,158 @@
+import { one, query } from '../db.js'
+import { ApiError, requireUser } from '../http.js'
+import { trackPublic, trackVisible } from './tracks.js'
+import { validName } from '../validate.js'
+
+// Thư phòng: thể loại riêng của từng người, sách là danh sách phát có thứ tự các chương,
+// và vị trí nghe dở của từng người cho từng sách.
+
+async function ownGenre(id, uid) {
+  const g = await one('SELECT * FROM genres WHERE id = ? AND owner_id = ?', [id, uid])
+  if (!g) throw new ApiError('not_found', 404)
+  return g
+}
+
+async function ownBook(id, uid) {
+  const b = await one("SELECT * FROM playlists WHERE id = ? AND owner_id = ? AND kind = 'book'", [id, uid])
+  if (!b) throw new ApiError('not_found', 404) // sách của người khác cũng trả 404
+  return b
+}
+
+// Đầu vào thể loại: một chuỗi, không rỗng, tối đa 40 ký tự.
+const genreName = (v) => {
+  const name = String(v ?? '').trim()
+  if (!validName(name, 40)) throw new ApiError('bad_name', 422)
+  return name
+}
+
+export function registerBookRoutes(router) {
+  // ----- Thể loại -----
+  router.get('/genres', async (req, res) => {
+    const u = await requireUser(req)
+    const rows = await query(
+      `SELECT g.id, g.name, COUNT(p.id) AS n
+       FROM genres g LEFT JOIN playlists p ON p.genre_id = g.id AND p.kind = 'book'
+       WHERE g.owner_id = ? GROUP BY g.id, g.name ORDER BY g.name`,
+      [u.id],
+    )
+    res.json(rows.map((r) => ({ id: Number(r.id), name: r.name, count: Number(r.n) })))
+  })
+
+  router.post('/genres', async (req, res) => {
+    const u = await requireUser(req)
+    const name = genreName(req.body?.name)
+    if (await one('SELECT id FROM genres WHERE owner_id = ? AND name = ?', [u.id, name])) throw new ApiError('duplicate', 409)
+    const r = await query('INSERT INTO genres (owner_id, name) VALUES (?, ?)', [u.id, name])
+    res.status(201).json({ id: Number(r.insertId) })
+  })
+
+  router.patch('/genres/:id', async (req, res) => {
+    const u = await requireUser(req)
+    const id = Number(req.params.id)
+    await ownGenre(id, u.id)
+    const name = genreName(req.body?.name)
+    const dup = await one('SELECT id FROM genres WHERE owner_id = ? AND name = ? AND id <> ?', [u.id, name, id])
+    if (dup) throw new ApiError('duplicate', 409)
+    await query('UPDATE genres SET name = ? WHERE id = ?', [name, id])
+    res.json({ ok: true })
+  })
+
+  // Xóa thể loại không xóa sách: sách chuyển về "chưa phân loại".
+  router.delete('/genres/:id', async (req, res) => {
+    const u = await requireUser(req)
+    const id = Number(req.params.id)
+    await ownGenre(id, u.id)
+    await query('UPDATE playlists SET genre_id = NULL WHERE genre_id = ? AND owner_id = ?', [id, u.id])
+    await query('DELETE FROM genres WHERE id = ?', [id])
+    res.json({ ok: true })
+  })
+
+  // ----- Sách -----
+  router.get('/books', async (req, res) => {
+    const u = await requireUser(req)
+    const gid = req.query.genre_id === undefined ? null : Number(req.query.genre_id)
+    const filter = gid === null ? '' : ' AND p.genre_id = ?'
+    const args = gid === null ? [u.id] : [u.id, gid]
+    const rows = await query(
+      `SELECT p.id, p.name, p.genre_id, COUNT(pt.track_id) AS n
+       FROM playlists p LEFT JOIN playlist_tracks pt ON pt.playlist_id = p.id
+       WHERE p.owner_id = ? AND p.kind = 'book'${filter}
+       GROUP BY p.id, p.name, p.genre_id ORDER BY p.created_at DESC, p.id DESC`,
+      args,
+    )
+    res.json(rows.map((r) => ({ id: Number(r.id), name: r.name, genre_id: r.genre_id === null ? null : Number(r.genre_id), count: Number(r.n) })))
+  })
+
+  router.post('/books', async (req, res) => {
+    const u = await requireUser(req)
+    const name = String(req.body?.name ?? '').trim()
+    if (!validName(name, 80)) throw new ApiError('bad_name', 422)
+    let genreId = null
+    if (req.body?.genre_id !== undefined && req.body?.genre_id !== null) {
+      genreId = Number(req.body.genre_id)
+      await ownGenre(genreId, u.id)
+    }
+    const r = await query("INSERT INTO playlists (owner_id, name, kind, genre_id) VALUES (?, ?, 'book', ?)", [u.id, name, genreId])
+    res.status(201).json({ id: Number(r.insertId) })
+  })
+
+  // Chi tiết sách: các chương theo thứ tự, kèm vị trí nghe dở. Sửa danh sách chương dùng PUT /playlists/:id/tracks.
+  router.get('/books/:id', async (req, res) => {
+    const u = await requireUser(req)
+    const id = Number(req.params.id)
+    const b = await ownBook(id, u.id)
+    const rows = await query(
+      `SELECT t.*, u.display_name AS owner_name
+       FROM playlist_tracks pt JOIN tracks t ON t.id = pt.track_id JOIN users u ON u.id = t.owner_id
+       WHERE pt.playlist_id = ? ORDER BY pt.position`,
+      [id],
+    )
+    const items = rows.map((r) =>
+      trackVisible(r, u.id)
+        ? { id: Number(r.id), available: true, duration_sec: r.duration_sec === null ? null : Number(r.duration_sec), track: trackPublic(r, u.id) }
+        : { id: Number(r.id), available: false, duration_sec: null, track: null },
+    )
+    const pr = await one('SELECT track_id, position_sec, speed, updated_at FROM book_progress WHERE user_id = ? AND playlist_id = ?', [u.id, id])
+    res.json({
+      id: Number(b.id),
+      name: b.name,
+      genre_id: b.genre_id === null ? null : Number(b.genre_id),
+      items,
+      progress: pr ? { track_id: Number(pr.track_id), position_sec: Number(pr.position_sec), speed: Number(pr.speed), updated_at: pr.updated_at } : null,
+    })
+  })
+
+  // Vị trí nghe dở. Ghi đè bằng lần ghi mới nhất (server đóng dấu thời gian).
+  router.get('/books/:id/progress', async (req, res) => {
+    const u = await requireUser(req)
+    const id = Number(req.params.id)
+    await ownBook(id, u.id)
+    const pr = await one('SELECT track_id, position_sec, speed, updated_at FROM book_progress WHERE user_id = ? AND playlist_id = ?', [u.id, id])
+    res.json(pr ? { track_id: Number(pr.track_id), position_sec: Number(pr.position_sec), speed: Number(pr.speed), updated_at: pr.updated_at } : null)
+  })
+
+  router.put('/books/:id/progress', async (req, res) => {
+    const u = await requireUser(req)
+    const id = Number(req.params.id)
+    await ownBook(id, u.id)
+    const tid = req.body?.track_id
+    const pos = Number(req.body?.position_sec)
+    const speed = req.body?.speed === undefined ? 1 : Number(req.body.speed)
+    if (!Number.isInteger(tid) || tid < 1) throw new ApiError('bad_request', 422)
+    if (!Number.isFinite(pos) || pos < 0 || pos > 86400 * 7) throw new ApiError('bad_request', 422)
+    if (!Number.isFinite(speed) || speed < 0.5 || speed > 3) throw new ApiError('bad_request', 422)
+    // Chương phải thuộc sách này và còn xem được.
+    const inBook = await one(
+      `SELECT t.* FROM playlist_tracks pt JOIN tracks t ON t.id = pt.track_id WHERE pt.playlist_id = ? AND pt.track_id = ?`,
+      [id, tid],
+    )
+    if (!inBook || !trackVisible(inBook, u.id)) throw new ApiError('not_found', 404)
+    await query(
+      `INSERT INTO book_progress (user_id, playlist_id, track_id, position_sec, speed) VALUES (?, ?, ?, ?, ?)
+       ON DUPLICATE KEY UPDATE track_id = VALUES(track_id), position_sec = VALUES(position_sec), speed = VALUES(speed)`,
+      [u.id, id, tid, pos, speed],
+    )
+    const saved = await one('SELECT updated_at FROM book_progress WHERE user_id = ? AND playlist_id = ?', [u.id, id])
+    res.json({ ok: true, updated_at: saved.updated_at })
+  })
+}

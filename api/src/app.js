@@ -6,6 +6,7 @@ import { registerAuthRoutes } from './routes/auth.js'
 import { registerTrackRoutes } from './routes/tracks.js'
 import { registerPlaylistRoutes } from './routes/playlists.js'
 import { registerHistoryRoutes } from './routes/history.js'
+import { registerBookRoutes } from './routes/books.js'
 import { registerAdminRoutes } from './routes/admin.js'
 import { registerAvatarRoutes } from './routes/avatar.js'
 
@@ -50,6 +51,7 @@ export async function createApp(cfg) {
   registerTrackRoutes(api, cfg)
   registerPlaylistRoutes(api)
   registerHistoryRoutes(api)
+  registerBookRoutes(api)
   registerAdminRoutes(api, cfg)
   registerAvatarRoutes(api, cfg)
   api.use((req, res, next) => next(new ApiError('not_found', 404)))

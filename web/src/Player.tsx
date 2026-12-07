@@ -6,6 +6,10 @@ import type { Repeat } from './queue'
 import { AddToPlaylistSheet } from './AddToPlaylist'
 import { QueueView } from './QueuePanel'
 import { Cover } from './TrackList'
+import { fmt } from './format'
+import { SleepSheet, useSleepTimer } from './SleepTimer'
+
+export const BOOK_SPEEDS = [0.75, 1, 1.25, 1.5, 2]
 
 type Props = {
   track: Track | null
@@ -27,9 +31,13 @@ type Props = {
   onPlayed: () => void
   onShuffle: () => void
   onRepeat: () => void
+  // Chế độ sách (Thư phòng): tốc độ, vị trí nghe dở cần tua tới khi mở sách, và lưu tiến độ.
+  book: { id: number; speed: number } | null
+  resume: { trackId: number; pos: number } | null
+  onProgress: (trackId: number, pos: number) => void
+  onSpeed: (s: number) => void
 }
 
-const fmt = (s: number) => (Number.isFinite(s) && s >= 0 ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}` : '0:00')
 const repeatLabel = { off: 'Lặp: tắt', all: 'Lặp: tất cả', one: 'Lặp: một bài' } as const
 
 function PlayPause({ playing }: { playing: boolean }) {
@@ -50,19 +58,15 @@ export function Player(p: Props) {
   const [open, setOpen] = useState(false)
   const [queueOpen, setQueueOpen] = useState(false)
   const [plOpen, setPlOpen] = useState(false)
+  const [sleepOpen, setSleepOpen] = useState(false)
   const logged = useRef(false) // đã ghi lịch sử cho lần phát này chưa
   const retryAt = useRef(0)
+  const pendingSeek = useRef(0) // vị trí cần tua tới khi tải xong bài (mở sách đang nghe dở)
+  const savedAt = useRef(-1) // vị trí lần cuối đã lưu tiến độ sách
   const latest = useRef(p)
   latest.current = p
   const { toast } = useUi()
-  // Hẹn giờ tắt: tắt sau N phút (mốc thời gian) hoặc khi hết bài đang phát.
-  const [sleepOpen, setSleepOpen] = useState(false)
-  const [customMin, setCustomMin] = useState('')
-  const [sleepAt, setSleepAt] = useState<number | null>(null)
-  const [sleepEnd, setSleepEnd] = useState<number | null>(null) // id bài mà hẹn giờ sẽ dừng ở cuối
-  const [now, setNow] = useState(Date.now())
-  const sleepRef = useRef({ at: null as number | null, end: false, toast })
-  sleepRef.current = { at: sleepAt, end: sleepEnd !== null, toast }
+  const timer = useSleepTimer(() => audio.current?.pause(), toast)
 
   // Đổi bài thì tự phát. Thẻ <audio> luôn nằm ngoài vùng đổi trang và ngoài hộp thoại nên không bị ngắt.
   useEffect(() => {
@@ -78,7 +82,11 @@ export function Player(p: Props) {
       return
     }
     a.src = streamUrl(track.id)
-    setSleepEnd((id) => (id === track.id ? id : null))
+    a.playbackRate = latest.current.book?.speed ?? 1
+    const r = latest.current.resume
+    pendingSeek.current = r && r.trackId === track.id ? r.pos : 0
+    savedAt.current = -1
+    timer.keepEndFor(track.id)
     logged.current = false
     retryAt.current = 0
     setPos(0)
@@ -95,45 +103,17 @@ export function Player(p: Props) {
       ms.setActionHandler('previoustrack', () => latest.current.onPrev())
       ms.setActionHandler('nexttrack', () => latest.current.onNext())
       ms.setActionHandler('seekto', (d) => { if (typeof d.seekTime === 'number') a.currentTime = d.seekTime })
+      if (latest.current.book) {
+        ms.setActionHandler('seekbackward', () => { a.currentTime = Math.max(0, a.currentTime - 15) })
+        ms.setActionHandler('seekforward', () => { a.currentTime = Math.min(a.duration || Infinity, a.currentTime + 15) })
+      }
     }
   }, [track])
 
-  const stopBySleep = () => {
-    audio.current?.pause()
-    setSleepAt(null)
-    setSleepEnd(null)
-    sleepRef.current.toast('Đã tắt nhạc theo hẹn giờ.')
-  }
-  const checkSleep = () => {
-    const at = sleepRef.current.at
-    if (at !== null && Date.now() >= at) stopBySleep()
-  }
+  // Đổi tốc độ trong khi nghe sách thì áp ngay.
   useEffect(() => {
-    if (sleepAt === null) return
-    const id = setInterval(() => { setNow(Date.now()); checkSleep() }, 1000)
-    return () => clearInterval(id)
-  }, [sleepAt])
-
-  const setTimer = (minutes: number) => {
-    setNow(Date.now())
-    setSleepEnd(null)
-    setSleepAt(Date.now() + minutes * 60000)
-    setSleepOpen(false)
-    toast(`Sẽ tắt nhạc sau ${minutes} phút.`)
-  }
-  const setTimerEnd = () => {
-    setSleepAt(null)
-    setSleepEnd(track?.id ?? null)
-    setSleepOpen(false)
-    toast('Sẽ tắt nhạc khi hết bài này.')
-  }
-  const clearTimer = () => {
-    setSleepAt(null)
-    setSleepEnd(null)
-    setSleepOpen(false)
-    toast('Đã tắt hẹn giờ.')
-  }
-  const sleepLeft = sleepAt === null ? 0 : Math.max(0, Math.ceil((sleepAt - now) / 1000))
+    if (audio.current) audio.current.playbackRate = p.book?.speed ?? 1
+  }, [p.book?.speed])
 
   // CSS đọc thuộc tính này để chạy equalizer và đĩa xoay, nên không phải render lại danh sách.
   useEffect(() => {
@@ -153,17 +133,26 @@ export function Player(p: Props) {
     else if (p.canPrev) p.onPrev()
   }
   const seek = (v: number) => { if (audio.current) audio.current.currentTime = v }
+  const skip = (d: number) => {
+    const a = audio.current
+    if (!a) return
+    a.currentTime = Math.max(0, Math.min(a.duration || Infinity, a.currentTime + d))
+  }
 
   const onTime = (a: HTMLAudioElement) => {
     const t = a.currentTime
     setPos(t)
-    checkSleep()
+    timer.check()
     const d = a.duration
     if ('mediaSession' in navigator && Number.isFinite(d) && d > 0) {
       try { navigator.mediaSession.setPositionState({ duration: d, position: Math.min(t, d), playbackRate: a.playbackRate }) } catch { /* trình duyệt cũ */ }
     }
-    // Ghi lịch sử khi nghe đủ 30 giây hoặc nửa bài (cái nào ngắn hơn). Rớt mạng thì thử lại sau 15 giây.
-    if (track && !logged.current && d > 0 && t >= Math.min(30, d / 2) && Date.now() >= retryAt.current) {
+    // Sách: lưu vị trí mỗi 5 giây. Nhạc: ghi lịch sử khi nghe đủ 30 giây hoặc nửa bài. Rớt mạng thì thử lại sau 15 giây.
+    if (latest.current.book && track && Math.abs(t - savedAt.current) >= 5) {
+      savedAt.current = t
+      latest.current.onProgress(track.id, t)
+    }
+    if (!latest.current.book && track && !logged.current && d > 0 && t >= Math.min(30, d / 2) && Date.now() >= retryAt.current) {
       logged.current = true
       api.addHistory(track.id).catch(() => {
         logged.current = false
@@ -174,11 +163,8 @@ export function Player(p: Props) {
 
   const ended = () => {
     const a = audio.current
-    if (sleepEnd !== null && sleepEnd === track?.id) {
-      stopBySleep()
-      return
-    }
-    if (p.repeat === 'one' && a) {
+    if (timer.endsHere(track?.id)) return
+    if (p.repeat === 'one' && a && !p.book) {
       a.currentTime = 0
       void a.play()
     } else if (p.canNext) p.onNext()
@@ -192,15 +178,27 @@ export function Player(p: Props) {
   }
 
   const progress = dur ? Math.min(1, pos / dur) : 0
+  const speed = p.book?.speed ?? 1
+  const nextSpeed = BOOK_SPEEDS[(BOOK_SPEEDS.indexOf(speed) + 1) % BOOK_SPEEDS.length]
 
   return (
     <>
       <audio
         ref={audio}
         onPlay={() => { setPlaying(true); latest.current.onPlayed(); if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'playing' }}
-        onPause={() => { setPlaying(false); if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'paused' }}
+        onPause={(e) => {
+          setPlaying(false)
+          if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'paused'
+          if (latest.current.book && track) latest.current.onProgress(track.id, e.currentTarget.currentTime)
+        }}
         onTimeUpdate={(e) => onTime(e.currentTarget)}
-        onLoadedMetadata={(e) => setDur(e.currentTarget.duration)}
+        onLoadedMetadata={(e) => {
+          const a = e.currentTarget
+          setDur(a.duration)
+          a.playbackRate = latest.current.book?.speed ?? 1
+          if (pendingSeek.current > 0 && pendingSeek.current < a.duration) a.currentTime = pendingSeek.current
+          pendingSeek.current = 0
+        }}
         onEnded={ended}
         onError={() => track && failed()}
       />
@@ -228,7 +226,7 @@ export function Player(p: Props) {
           <div className="np">
             <header>
               <button className="ic" onClick={() => setOpen(false)} aria-label="Thu nhỏ trình phát"><Icon.Down /></button>
-              <span>Đang phát</span>
+              <span>{p.book ? 'Đang nghe sách' : 'Đang phát'}</span>
               <span className="np-spacer" />
             </header>
             <div className="np-cover"><Cover track={track} size="100%" /></div>
@@ -245,22 +243,36 @@ export function Player(p: Props) {
               />
               <span className="muted time">-{fmt(Math.max(0, dur - pos))}</span>
             </div>
-            <div className="np-ctrl">
-              <button className="ic" aria-pressed={p.shuffle} aria-label="Xáo trộn" onClick={p.onShuffle}><Icon.Shuffle /></button>
-              <button className="ic" onClick={prev} aria-label="Bài trước"><Icon.Prev /></button>
-              <button className="ic big" onClick={toggle} aria-label={playing ? 'Tạm dừng' : 'Phát'}><PlayPause playing={playing} /></button>
-              <button className="ic" onClick={p.onNext} disabled={!p.canNext} aria-label="Bài sau"><Icon.Next /></button>
-              <button className="ic" aria-pressed={p.repeat !== 'off'} aria-label={repeatLabel[p.repeat]} onClick={p.onRepeat}>
-                {p.repeat === 'one' ? <Icon.RepeatOne /> : <Icon.Repeat />}
-              </button>
-            </div>
+            {p.book ? (
+              <div className="np-ctrl">
+                <button className="ic" onClick={prev} aria-label="Chương trước"><Icon.Prev /></button>
+                <button className="ic skip" onClick={() => skip(-15)} aria-label="Lùi 15 giây">−15</button>
+                <button className="ic big" onClick={toggle} aria-label={playing ? 'Tạm dừng' : 'Phát'}><PlayPause playing={playing} /></button>
+                <button className="ic skip" onClick={() => skip(15)} aria-label="Tiến 15 giây">+15</button>
+                <button className="ic" onClick={p.onNext} disabled={!p.canNext} aria-label="Chương sau"><Icon.Next /></button>
+              </div>
+            ) : (
+              <div className="np-ctrl">
+                <button className="ic" aria-pressed={p.shuffle} aria-label="Xáo trộn" onClick={p.onShuffle}><Icon.Shuffle /></button>
+                <button className="ic" onClick={prev} aria-label="Bài trước"><Icon.Prev /></button>
+                <button className="ic big" onClick={toggle} aria-label={playing ? 'Tạm dừng' : 'Phát'}><PlayPause playing={playing} /></button>
+                <button className="ic" onClick={p.onNext} disabled={!p.canNext} aria-label="Bài sau"><Icon.Next /></button>
+                <button className="ic" aria-pressed={p.repeat !== 'off'} aria-label={repeatLabel[p.repeat]} onClick={p.onRepeat}>
+                  {p.repeat === 'one' ? <Icon.RepeatOne /> : <Icon.Repeat />}
+                </button>
+              </div>
+            )}
             <div className="np-extra">
-              <button className="link" aria-haspopup="dialog" onClick={() => setQueueOpen(true)}>
-                Hàng đợi ({p.queue.length})
-              </button>
-              <button className="link" aria-haspopup="dialog" onClick={() => setPlOpen(true)}>Playlist</button>
-              <button className="link" aria-pressed={sleepAt !== null || sleepEnd === track.id} onClick={() => setSleepOpen(true)}>
-                Hẹn giờ{sleepAt !== null ? ` · ${fmt(sleepLeft)}` : sleepEnd === track.id ? ' · hết bài' : ''}
+              {p.book ? (
+                <button className="link" onClick={() => p.onSpeed(nextSpeed)} aria-label={`Tốc độ ${speed} lần, bấm để đổi`}>Tốc độ {speed}×</button>
+              ) : (
+                <button className="link" aria-haspopup="dialog" onClick={() => setQueueOpen(true)}>
+                  Hàng đợi ({p.queue.length})
+                </button>
+              )}
+              {!p.book && <button className="link" aria-haspopup="dialog" onClick={() => setPlOpen(true)}>Playlist</button>}
+              <button className="link" aria-pressed={timer.sleepAt !== null || timer.sleepEnd === track.id} onClick={() => setSleepOpen(true)}>
+                Hẹn giờ{timer.sleepAt !== null ? ` · ${fmt(timer.sleepLeft)}` : timer.sleepEnd === track.id ? ' · hết bài' : ''}
               </button>
             </div>
           </div>
@@ -276,31 +288,7 @@ export function Player(p: Props) {
         </div>
       </Sheet>
 
-      <Sheet open={sleepOpen} onClose={() => setSleepOpen(false)} title="Hẹn giờ tắt nhạc">
-        <div className="sheet-body">
-          <h3 className="sheet-title">Hẹn giờ tắt nhạc</h3>
-          <p className="muted">Nhạc sẽ tự dừng, không phát bài tiếp theo.</p>
-          <div className="sleep-grid">
-            {[15, 30, 45, 60].map((m) => (
-              <button key={m} className="btn" onClick={() => setTimer(m)}>{m} phút</button>
-            ))}
-          </div>
-          <form className="sleep-custom" onSubmit={(e) => {
-            e.preventDefault()
-            const n = Math.round(Number(customMin))
-            if (!Number.isFinite(n) || n < 1 || n > 720) toast('Nhập số phút từ 1 đến 720.')
-            else setTimer(n)
-          }}>
-            <label>
-              Nhập số phút
-              <input type="number" inputMode="numeric" min={1} max={720} step={1} value={customMin} onChange={(e) => setCustomMin(e.target.value)} placeholder="ví dụ 20" />
-            </label>
-            <button className="btn primary">Hẹn giờ</button>
-          </form>
-          <button className="item" onClick={setTimerEnd}>Khi hết bài này</button>
-          {(sleepAt !== null || sleepEnd !== null) && <button className="item danger" onClick={clearTimer}>Tắt hẹn giờ</button>}
-        </div>
-      </Sheet>
+      <SleepSheet open={sleepOpen} onClose={() => setSleepOpen(false)} timer={timer} currentId={track?.id ?? null} toast={toast} />
     </>
   )
 }

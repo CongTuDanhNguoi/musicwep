@@ -22,6 +22,13 @@ export type AdminInvite = { id: number; code: string; max_uses: number; used_cou
 export type AdminTrack = { id: number; title: string; visibility: string; owner_name: string; bytes: number; hidden: boolean; created_at: string }
 export type Stats = { users: number; tracks: number; bytes_used: number; warn_bytes: number; over_warning: boolean }
 
+// Thư phòng (sách nói)
+export type Genre = { id: number; name: string; count: number }
+export type BookSummary = { id: number; name: string; genre_id: number | null; count: number }
+export type BookProgress = { track_id: number; position_sec: number; speed: number; updated_at: string }
+export type BookItem = { id: number; available: boolean; track: Track | null }
+export type BookDetail = { id: number; name: string; genre_id: number | null; items: BookItem[]; progress: BookProgress | null }
+
 export class ApiFail extends Error {
   constructor(public code: string, public status: number) {
     super(code)
@@ -45,6 +52,7 @@ const MESSAGES: Record<string, string> = {
   cover_type: 'Hình bìa phải là jpg, png hoặc webp.',
   cover_empty: 'File hình trống.',
   bad_name: 'Tên cần từ 1 đến 80 ký tự.',
+  duplicate: 'Tên này đã có. Hãy chọn tên khác.',
   forbidden: 'Bạn không có quyền làm việc này.',
   cannot_change_self: 'Không đổi được quyền của chính mình.',
   cancelled: 'Đã hủy tải lên.',
@@ -112,6 +120,15 @@ export const api = {
     f.set('avatar', file)
     return call<{ ok: true }>('/me/avatar', { method: 'POST', body: f })
   },
+  genres: () => call<Genre[]>('/genres'),
+  createGenre: (name: string) => call<{ id: number }>('/genres', json('POST', { name })),
+  renameGenre: (id: number, name: string) => call<{ ok: true }>('/genres/' + id, json('PATCH', { name })),
+  deleteGenre: (id: number) => call<{ ok: true }>('/genres/' + id, { method: 'DELETE' }),
+  books: () => call<BookSummary[]>('/books'),
+  createBook: (name: string, genre_id: number | null) => call<{ id: number }>('/books', json('POST', { name, genre_id })),
+  book: (id: number) => call<BookDetail>('/books/' + id),
+  saveBookProgress: (id: number, b: { track_id: number; position_sec: number; speed: number }) =>
+    call<{ ok: true; updated_at: string }>(`/books/${id}/progress`, json('PUT', b)),
 }
 
 export const streamUrl = (id: number) => `/api/tracks/${id}/stream`

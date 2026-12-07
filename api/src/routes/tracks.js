@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import { promises as fs } from 'node:fs'
-import { join } from 'node:path'
+import { extname, join } from 'node:path'
 import multer from 'multer'
 import { one, query } from '../db.js'
 import { ApiError, requireUser } from '../http.js'
@@ -49,7 +49,7 @@ export function registerTrackRoutes(router, cfg) {
   const tmpDir = join(cfg.storageDir, 'tmp')
   const upload = multer({
     dest: tmpDir,
-    limits: { files: 2, fields: 10 },
+    limits: { files: 2, fields: 10, fileSize: 150 * 1024 * 1024 }, // sách nói dài nhất cỡ 150 MB
   }).fields([
     { name: 'audio', maxCount: 1 },
     { name: 'cover', maxCount: 1 },
@@ -61,7 +61,7 @@ export function registerTrackRoutes(router, cfg) {
     let sql = `SELECT t.id, t.title, t.visibility, t.size_bytes, t.cover_name,
                       t.created_at, t.owner_id, u.display_name AS owner_name
                FROM tracks t JOIN users u ON u.id = t.owner_id
-               WHERE t.deleted_at IS NULL AND t.hidden_by_admin = 0
+               WHERE t.deleted_at IS NULL AND t.hidden_by_admin = 0 AND t.kind = 'music'
                  AND (t.owner_id = ? OR t.visibility = 'members')`
     const args = [u.id]
     if (q !== '') {
@@ -83,12 +83,13 @@ export function registerTrackRoutes(router, cfg) {
         const u = await requireUser(req)
         const title = String(req.body.title ?? '').trim()
         const vis = req.body.visibility === 'members' ? 'members' : 'private'
+        const kind = req.body.kind === 'audio' ? 'audio' : 'music'
         if (!validTitle(title)) throw new ApiError('bad_title', 422)
         if (req.body.rights !== '1') throw new ApiError('rights_required', 422)
 
         const a = files.audio?.[0]
         if (!a) throw new ApiError('audio_missing', 422)
-        const audioErr = await audioError(a.path, a.originalname, a.size)
+        const audioErr = await audioError(a.path, a.originalname, a.size, kind)
         if (audioErr) throw new ApiError(audioErr, 422)
 
         const c = files.cover?.[0]
@@ -102,7 +103,9 @@ export function registerTrackRoutes(router, cfg) {
         await fs.mkdir(audioDir, { recursive: true })
         await fs.mkdir(coverDir, { recursive: true })
 
-        const audioName = `${randomBytes(16).toString('hex')}.mp3`
+        const ext = extname(a.originalname).toLowerCase()
+        const audioName = `${randomBytes(16).toString('hex')}${ext}`
+        const mime = ext === '.mp3' ? 'audio/mpeg' : 'audio/mp4'
         let coverName = null
         let coverBytes = 0
         try {
@@ -113,9 +116,9 @@ export function registerTrackRoutes(router, cfg) {
             coverBytes = (await fs.stat(join(coverDir, coverName))).size
           }
           const r = await query(
-            `INSERT INTO tracks (owner_id, title, visibility, file_name, mime, size_bytes, cover_name, cover_bytes)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-            [u.id, title, vis, audioName, 'audio/mpeg', a.size, coverName, coverBytes],
+            `INSERT INTO tracks (owner_id, title, visibility, kind, file_name, mime, size_bytes, cover_name, cover_bytes)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            [u.id, title, vis, kind, audioName, mime, a.size, coverName, coverBytes],
           )
           await cleanup()
           res.status(201).json({ id: Number(r.insertId) })

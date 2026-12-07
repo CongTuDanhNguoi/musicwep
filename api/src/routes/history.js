@@ -23,8 +23,9 @@ export function registerHistoryRoutes(router) {
     const u = await requireUser(req)
     const tid = req.body?.track_id
     if (!Number.isInteger(tid)) throw new ApiError('bad_request', 422)
-    await visibleTrack(tid, u.id)
-    await query('INSERT INTO play_history (user_id, track_id) VALUES (?, ?)', [u.id, tid])
+    const t = await visibleTrack(tid, u.id)
+    // Chương sách không vào lịch sử nhạc, để không lấn bài hát.
+    if (t.kind === 'music') await query('INSERT INTO play_history (user_id, track_id) VALUES (?, ?)', [u.id, tid])
     res.status(201).json({ ok: true })
   })
 

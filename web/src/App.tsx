@@ -9,6 +9,7 @@ import { Sheet, useUi } from './Dialogs'
 import { History } from './History'
 import { Icon } from './Icons'
 import { Playlists } from './Playlists'
+import { Study, type PlayOpts } from './Study'
 import { QueueCtx } from './QueueCtx'
 import { Player } from './Player'
 import { clearUpNext, emptyQueue, goBack, insertMany, insertNext, jumpTo, nextIndex, nextRepeat, promote, prune, removeAt, reorderManual, startQueue, takeUpNext, type QueueState, type Repeat } from './queue'
@@ -16,7 +17,7 @@ import { Empty, TrackList } from './TrackList'
 import { UploadForm } from './UploadForm'
 
 type Tab = 'explore' | 'library' | 'history' | 'upload' | 'admin'
-type Sub = 'tracks' | 'playlists'
+type Sub = 'tracks' | 'playlists' | 'books'
 
 const TABS: [Tab, string][] = [['explore', 'Khám phá'], ['library', 'Thư viện'], ['history', 'Lịch sử'], ['upload', 'Đăng bài']]
 const TITLES: Record<Tab, string> = { explore: 'Khám phá', library: 'Thư viện', history: 'Lịch sử', upload: 'Đăng bài', admin: 'Quản trị' }
@@ -34,6 +35,8 @@ export function App() {
   const [shuffle, setShuffle] = useState(false)
   const [repeat, setRepeat] = useState<Repeat>('off')
   const [hold, setHold] = useState(false) // hàng đợi vừa khôi phục sau khi tải lại: chưa tự phát
+  const [book, setBook] = useState<{ id: number; speed: number } | null>(null) // đang nghe sách nào (Thư phòng)
+  const [resume, setResume] = useState<{ trackId: number; pos: number } | null>(null) // vị trí cần tua tới khi mở sách
   const [hydrated, setHydrated] = useState(false)
   const [account, setAccount] = useState(false)
   const [avatarV, setAvatarV] = useState(0)
@@ -81,11 +84,20 @@ export function App() {
     setQ('')
   }
 
-  const play = (list: Track[], i: number, shuffleOn?: boolean) => {
-    setHold(false)
+  const play = (list: Track[], i: number, shuffleOn?: boolean, opts?: PlayOpts) => {
+    setHold(!!opts?.hold)
     if (shuffleOn !== undefined) setShuffle(shuffleOn)
+    setBook(opts?.book ?? null)
+    setResume(opts?.resume ?? null)
     setQs(startQueue(list, i))
   }
+
+  // Lưu vị trí sách: lỗi mạng thì bỏ qua, lần lưu sau sẽ ghi đè.
+  const saveProgress = (trackId: number, pos: number) => {
+    if (!book) return
+    api.saveBookProgress(book.id, { track_id: trackId, position_sec: pos, speed: book.speed }).catch(() => {})
+  }
+  const setSpeed = (s: number) => setBook((b) => (b ? { ...b, speed: s } : b))
 
   // Bỏ khỏi hàng đợi mọi bài không còn xem được (đã xóa, đã chuyển riêng tư); bài đang phát mất thì dừng hẳn.
   const refreshAvailable = async (known?: Track[]) => {
@@ -213,6 +225,7 @@ export function App() {
               <div className="seg" role="group" aria-label="Thư viện">
                 <button aria-pressed={sub === 'tracks'} className={sub === 'tracks' ? 'on' : ''} onClick={() => setSub('tracks')}>Bài của tôi</button>
                 <button aria-pressed={sub === 'playlists'} className={sub === 'playlists' ? 'on' : ''} onClick={() => setSub('playlists')}>Playlist</button>
+                <button aria-pressed={sub === 'books'} className={sub === 'books' ? 'on' : ''} onClick={() => setSub('books')}>Thư phòng</button>
               </div>
               {sub === 'tracks' ? (
                 <>
@@ -227,8 +240,10 @@ export function App() {
                     onChanged={afterChange}
                   />
                 </>
-              ) : (
+              ) : sub === 'playlists' ? (
                 <Playlists currentId={currentId} onPlay={play} />
+              ) : (
+                <Study onPlay={(list, i, opts) => play(list, i, undefined, opts)} />
               )}
             </>
           )}
@@ -266,6 +281,10 @@ export function App() {
           onPlayed={() => setHold(false)}
           onShuffle={() => setShuffle(!shuffle)}
           onRepeat={() => setRepeat(nextRepeat(repeat))}
+          book={book}
+          resume={resume}
+          onProgress={saveProgress}
+          onSpeed={setSpeed}
         />
 
         <nav className="tabs" aria-label="Điều hướng chính" style={{ ['--i' as string]: Math.max(0, tabIndex) }} data-none={tabIndex < 0 ? '' : undefined}>

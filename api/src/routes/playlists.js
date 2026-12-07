@@ -15,7 +15,7 @@ export function registerPlaylistRoutes(router) {
     const rows = await query(
       `SELECT p.id, p.name, COUNT(pt.track_id) AS n
        FROM playlists p LEFT JOIN playlist_tracks pt ON pt.playlist_id = p.id
-       WHERE p.owner_id = ? GROUP BY p.id, p.name ORDER BY p.created_at DESC, p.id DESC`,
+       WHERE p.owner_id = ? AND p.kind = 'playlist' GROUP BY p.id, p.name ORDER BY p.created_at DESC, p.id DESC`,
       [u.id],
     )
     res.json(rows.map((r) => ({ id: Number(r.id), name: r.name, count: Number(r.n) })))
