@@ -40,12 +40,13 @@ export class ApiFail extends Error {
 
 const MESSAGES: Record<string, string> = {
   unauthorized: 'Bạn cần đăng nhập.',
-  bad_credentials: 'Sai tên đăng nhập hoặc mật khẩu.',
+  bad_credentials: 'Sai tên hoặc mật khẩu.',
   too_many_attempts: 'Sai quá nhiều lần. Thử lại sau 15 phút.',
   bad_username: 'Tên đăng nhập gồm 3 đến 20 ký tự: chữ thường không dấu, số, dấu gạch dưới.',
   wrong_password: 'Mật khẩu hiện tại chưa đúng.',
   same_password: 'Mật khẩu mới phải khác mật khẩu hiện tại.',
   weak_password: 'Mật khẩu cần ít nhất 8 ký tự.',
+  unknown_name: 'Ta chưa từng nghe tên này trong Hiên.',
   invite_invalid: 'Mã mời không đúng, đã hết hạn hoặc hết lượt.',
   username_taken: 'Tên đăng nhập này đã có người dùng.',
   bad_title: 'Tiêu đề cần từ 1 đến 120 ký tự.',
@@ -89,6 +90,8 @@ const json = (method: string, body: unknown): RequestInit => ({
 export const api = {
   me: () => call<User>('/me'),
   login: (username: string, password: string) => call<User>('/auth/login', json('POST', { username, password })),
+  knock: (name: string) => call<{ ok: true }>('/auth/knock', json('POST', { name })),
+  checkInvite: (invite: string) => call<{ ok: true }>('/auth/invite', json('POST', { invite })),
   register: (b: { username: string; display_name: string; password: string; invite: string }) =>
     call<User>('/auth/register', json('POST', b)),
   logout: () => call<{ ok: true }>('/auth/logout', { method: 'POST' }),

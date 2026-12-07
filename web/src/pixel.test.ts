@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { BACH_CAU, LANTERN, MOON, PALETTE, POODLE, runs } from './Pixel'
+import { BACH_CAU, LANTERN, MOON, PALETTE, POODLE, THU_DONG, runs } from './Pixel'
 
 describe('pixel sprites', () => {
-  for (const [name, rows] of Object.entries({ BACH_CAU, POODLE, MOON, LANTERN })) {
+  for (const [name, rows] of Object.entries({ BACH_CAU, POODLE, MOON, LANTERN, THU_DONG })) {
     it(`${name}: mọi hàng cùng chiều dài và chỉ dùng ký tự có trong bảng màu`, () => {
       const w = rows[0].length
       expect(rows.every((r) => r.length === w)).toBe(true)

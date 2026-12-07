@@ -6,7 +6,35 @@ import { validUsername } from '../validate.js'
 // Cookie vừa đặt chưa nằm trong req nên currentUser(req) trả null; đọc thẳng theo id.
 const userById = (id) => one('SELECT id, username, display_name, is_admin FROM users WHERE id = ? AND is_active = 1', [id])
 
+// Người quen có thể gõ tên đăng nhập hoặc tên hiển thị. Tên hiển thị có thể trùng nên trả về danh sách.
+const byName = (name) =>
+  query('SELECT id, password_hash, is_active FROM users WHERE (username = ? OR display_name = ?) AND is_active = 1 ORDER BY username = ? DESC LIMIT 5', [name, name, name])
+const inviteOk = (c) => !!c && !c.revoked && c.used_count < c.max_uses && (c.expires_at === null || new Date(c.expires_at) > new Date())
+// Cột lưu lần thử chỉ dài 40 ký tự.
+const attemptKey = (name) => name.slice(0, 40)
+
 export function registerAuthRoutes(router) {
+  // Cổng: thư đồng chỉ cho biết tên này có trong nhà hay không. Đoán sai bị chặn như đoán mật khẩu.
+  router.post('/auth/knock', async (req, res) => {
+    const name = String(req.body?.name ?? '').trim()
+    await checkAttempts(req, 'knock')
+    if (!name || (await byName(name)).length === 0) {
+      await recordAttempt(req, 'knock')
+      throw new ApiError('unknown_name', 422)
+    }
+    res.json({ ok: true })
+  })
+
+  router.post('/auth/invite', async (req, res) => {
+    await checkAttempts(req, 'register')
+    const c = await one('SELECT max_uses, used_count, expires_at, revoked FROM invite_codes WHERE code = ?', [String(req.body?.invite ?? '').trim()])
+    if (!inviteOk(c)) {
+      await recordAttempt(req, 'register')
+      throw new ApiError('invite_invalid', 422)
+    }
+    res.json({ ok: true })
+  })
+
   // Đoán mã mời cũng bị chặn như đoán mật khẩu.
   router.post('/auth/register', async (req, res) => {
     const b = req.body ?? {}
@@ -23,8 +51,7 @@ export function registerAuthRoutes(router) {
     const hash = await bcrypt.hash(password, 10)
     const uid = await tx(async (q) => {
       const [c] = await q('SELECT id, max_uses, used_count, expires_at, revoked FROM invite_codes WHERE code = ? FOR UPDATE', [invite])
-      const ok = c && !c.revoked && c.used_count < c.max_uses && (c.expires_at === null || new Date(c.expires_at) > new Date())
-      if (!ok) return { bad: true }
+      if (!inviteOk(c)) return { bad: true }
       const [taken] = await q('SELECT 1 FROM users WHERE username = ?', [username])
       if (taken) return { taken: true }
       const r = await q('INSERT INTO users (username, display_name, password_hash) VALUES (?, ?, ?)', [username, display, hash])
@@ -46,11 +73,13 @@ export function registerAuthRoutes(router) {
     const username = String(b.username ?? '').trim().toLowerCase()
     const password = String(b.password ?? '')
 
-    await checkAttempts(req, username)
-    const u = await one('SELECT id, password_hash, is_active FROM users WHERE username = ?', [username])
-    const good = u && u.is_active && (await bcrypt.compare(password, u.password_hash))
-    if (!good) {
-      await recordAttempt(req, username)
+    await checkAttempts(req, attemptKey(username))
+    let u = null
+    for (const row of await byName(username)) {
+      if (await bcrypt.compare(password, row.password_hash)) { u = row; break }
+    }
+    if (!u) {
+      await recordAttempt(req, attemptKey(username))
       throw new ApiError('bad_credentials', 401)
     }
     setSession(req, res, Number(u.id), u.password_hash)

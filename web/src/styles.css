@@ -39,13 +39,12 @@ h1, h2, h3, p { margin: 0; }
 .lantern { animation: sway 6s steps(5) infinite alternate; transform-box: fill-box; transform-origin: 50% 0; }
 .glow { animation: breathe 5s var(--ease-io) infinite alternate; }
 .tw { animation: breathe 4s ease-in-out infinite alternate; }
-.halo { transform-box: fill-box; transform-origin: center; animation: moon 9s ease-in-out infinite alternate; }
+.halo { transform-box: fill-box; transform-origin: center; animation: halo-pulse 9s ease-in-out infinite alternate; }
 .mist { transform-box: fill-box; }
 .mist.a { animation: drift 70s steps(40) infinite alternate; }
 .mist.b { animation: drift 50s steps(40) infinite alternate-reverse; }
 @keyframes sway { from { transform: rotate(-2.5deg); } to { transform: rotate(2.5deg); } }
 @keyframes breathe { from { opacity: 0.1; } to { opacity: 0.3; } }
-@keyframes moon { from { opacity: 0.7; transform: scale(1); } to { opacity: 1; transform: scale(1.06); } }
 @keyframes drift { to { transform: translateX(-40px); } }
 @media (max-width: 600px) { .bg .m3, .bg .extra { display: none; } }
 @media (hidden), (update: slow) { .bg * { animation-play-state: paused; } }
@@ -571,3 +570,49 @@ dialog.full { position: fixed; inset: 0; width: 100%; height: 100dvh; margin: 0;
 .seg.minor { background: none; border: 0; gap: 8px; justify-content: center; margin-top: -6px; }
 .seg.minor button { flex: 0 0 auto; padding: 0 14px; background: var(--raised); color: var(--muted-on-dark); border-bottom: 3px solid transparent; }
 .seg.minor button.on { background: var(--raised); color: var(--amber); border-bottom-color: var(--amber); }
+
+/* ---------- cổng vào: thư đồng hỏi chuyện ---------- */
+.auth { max-width: 640px; gap: 14px; }
+.auth h1 { justify-self: center; text-align: center; text-shadow: 3px 3px 0 #10161a; }
+.scene.gate svg { aspect-ratio: 320 / 168; max-height: 340px; }
+.talk { margin-top: 4px; }
+.talk form { display: grid; gap: 12px; }
+.talk a.btn { text-decoration: none; text-align: center; }
+.speaker { justify-self: start; padding: 0 10px; background: var(--ink); color: var(--paper); font-family: 'VT323', monospace; font-size: 20px; }
+.say { min-height: 2.2em; font-family: 'VT323', 'Be Vietnam Pro', monospace; font-size: 1.75rem; line-height: 1.15; cursor: pointer; }
+.say .unsaid { visibility: hidden; }
+
+.answers { display: grid; gap: 14px; }
+.answers > * { animation: rise 420ms var(--ease-out) both; }
+.answers > :nth-child(2) { animation-delay: 90ms; }
+.answers > :nth-child(3) { animation-delay: 180ms; }
+.auth h1 { animation: rise 560ms var(--ease-out) both, logo-float 5s ease-in-out 700ms infinite alternate; }
+.scene.gate .door { transition: transform 1100ms var(--ease-io); }
+.scene.gate[data-ajar] .door.left { transform: translateX(-6px); }
+.scene.gate[data-ajar] .door.right { transform: translateX(6px); }
+.scene.gate[data-open] .door.left { transform: translateX(-31px); }
+.scene.gate[data-open] .door.right { transform: translateX(31px); }
+.scene.gate svg { transform-origin: 50% 76%; transition: transform 1300ms var(--ease-io); }
+.scene.gate[data-open] svg { transform: scale(1.5); }
+.scene.gate .flash { opacity: 0; pointer-events: none; transition: opacity 500ms ease-in 800ms; }
+.scene.gate[data-open] .flash { opacity: 0.85; }
+.scene.gate .boy { animation: bob 1.6s steps(2) infinite; }
+.scene.gate .pup { animation: bob 0.9s steps(2) infinite; }
+.scene.gate .blink { opacity: 0; animation: blink 3.8s steps(1) infinite; }
+.scene.gate .mouth { opacity: 0; }
+.scene.gate[data-talking] .mouth { animation: flap 0.24s steps(1) infinite; }
+.scene.gate .halo2 { transform-box: fill-box; transform-origin: center; animation: halo-pulse 6s ease-in-out infinite alternate; }
+@keyframes halo-pulse { from { opacity: 0.05; transform: scale(0.94); } to { opacity: 0.15; transform: scale(1.05); } }
+@media (max-width: 560px) { .scene.gate svg { aspect-ratio: 8 / 5; } }
+.scene.gate .meteor { opacity: 0; animation: meteor 9s linear 2s infinite; }
+.scene.gate .crane { animation: fly 22s linear infinite both; }
+.scene.gate .wing { animation: flap 0.9s steps(1) infinite; }
+.scene.gate .wing.down { animation-delay: -0.45s; }
+.scene.gate .skylamp { animation: gate-rise 26s linear infinite; }
+.scene.gate .firefly { opacity: 0; animation: bg-firefly 5s ease-in-out infinite alternate; }
+.scene.gate .sway.blossom { transform-origin: 100% 30%; animation-name: st-bamboo; animation-duration: 3.8s; }
+@keyframes blink { 0%, 93% { opacity: 0; } 94%, 98% { opacity: 1; } }
+@keyframes meteor { 0% { transform: translate(0, 0); opacity: 0; } 3% { opacity: 1; } 10%, 100% { transform: translate(110px, 38px); opacity: 0; } }
+@keyframes gate-rise { 0% { transform: translate(0, 20px); opacity: 0; } 10% { opacity: 1; } 100% { transform: translate(12px, -110px); opacity: 0; } }
+@keyframes logo-float { to { transform: translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) { .scene.gate[data-open] svg { transform: none; } }
