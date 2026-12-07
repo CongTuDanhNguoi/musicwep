@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useUi } from './Dialogs'
 import { Icon } from './Icons'
 import { api, errorText, fmtBytes, type AdminInvite, type AdminTrack, type AdminUser, type Stats } from './api'
@@ -47,6 +47,9 @@ function Users() {
   const { confirm } = useUi()
   const { data, error, setError, load } = useLoad<AdminUser[]>(api.adminUsers)
   const [temp, setTemp] = useState('')
+  const noticeRef = useRef<HTMLParagraphElement>(null)
+  // Thông báo nằm đầu bảng; kéo về đó để admin thấy mật khẩu tạm ngay sau khi bấm.
+  useEffect(() => { if (temp) noticeRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' }) }, [temp])
   const act = async (fn: () => Promise<{ temp_password?: string }>) => {
     try {
       setError('')
@@ -60,7 +63,7 @@ function Users() {
   return (
     <>
       {error && <p className="error" role="alert">{error}</p>}
-      {temp && <p className="notice" role="status">{temp}</p>}
+      {temp && <p ref={noticeRef} className="notice" role="status">{temp}</p>}
       <ul className="tracks">
         {data?.map((u) => (
           <li key={u.id} className="admin-row">
