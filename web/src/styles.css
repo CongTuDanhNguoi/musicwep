@@ -128,7 +128,7 @@ label.inline { display: flex; align-items: center; gap: 10px; min-height: 44px; 
 .label { font-size: 0.9rem; }
 fieldset { border: 1px solid #b39b6e; border-radius: 4px; padding: 8px 12px; margin: 0; display: grid; }
 legend { padding: 0 6px; font-size: 0.9rem; }
-input[type='text'], input:not([type]), input[type='password'], input[type='search'], input[type='number'] {
+input[type='text'], input:not([type]), input[type='password'], input[type='search'], input[type='number'], input[type='url'] {
   font-size: 16px; min-height: 44px; width: 100%; padding: 8px 10px;
   border: 1px solid #8d7a55; border-radius: 4px; background: #fbf5e4; color: var(--ink);
 }

@@ -9,6 +9,7 @@ import { registerHistoryRoutes } from './routes/history.js'
 import { registerBookRoutes } from './routes/books.js'
 import { registerAdminRoutes } from './routes/admin.js'
 import { registerAvatarRoutes } from './routes/avatar.js'
+import { registerYoutubeRoutes } from './routes/youtube.js'
 
 const CSP = "default-src 'self'; img-src 'self' data:; media-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'"
 
@@ -54,6 +55,7 @@ export async function createApp(cfg) {
   registerBookRoutes(api, cfg)
   registerAdminRoutes(api, cfg)
   registerAvatarRoutes(api, cfg)
+  registerYoutubeRoutes(api)
   api.use((req, res, next) => next(new ApiError('not_found', 404)))
   app.use('/api', api)
 

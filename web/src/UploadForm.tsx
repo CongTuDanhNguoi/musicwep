@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type DragEvent, type FormEvent } from 'react'
-import { ApiFail, errorText, fmtBytes, uploadTrack } from './api'
+import { ApiFail, errorText, fmtBytes, uploadTrack, youtubeCover } from './api'
 import { useUi } from './Dialogs'
+import { youtubeId } from './youtube'
 
 export function UploadForm({ onDone }: { onDone: () => Promise<void> }) {
   const [title, setTitle] = useState('')
@@ -9,6 +10,8 @@ export function UploadForm({ onDone }: { onDone: () => Promise<void> }) {
   const [cover, setCover] = useState<File | null>(null)
   const [coverErr, setCoverErr] = useState('')
   const [preview, setPreview] = useState('')
+  const [link, setLink] = useState('')
+  const wanted = useRef<string | null>(null) // mã video đang chờ ảnh, để ảnh về trễ không đè lựa chọn mới
   const [visibility, setVisibility] = useState<'private' | 'members'>('private')
   const [rights, setRights] = useState(false)
   const [error, setError] = useState('')
@@ -43,12 +46,34 @@ export function UploadForm({ onDone }: { onDone: () => Promise<void> }) {
     setAudio(f)
     if (!title.trim()) setTitle(f.name.replace(/\.mp3$/i, '').replace(/[_]+/g, ' ').trim().slice(0, 120))
   }
+  // Chọn hình bằng tay (hoặc bỏ hình) thì link cũ không còn tác dụng.
   const pickCover = (f: File | null) => {
+    wanted.current = null
+    setLink('')
     setCover(null)
     setCoverErr('')
     if (!f) return
     if (!['image/jpeg', 'image/png', 'image/webp'].includes(f.type)) return setCoverErr('Hình bìa phải là jpg, png hoặc webp.')
     setCover(f)
+  }
+
+  // Dán link là tự lấy ảnh, không cần bấm thêm gì.
+  const pickLink = async (value: string) => {
+    setLink(value)
+    setCoverErr('')
+    const id = youtubeId(value)
+    if (id === wanted.current) return
+    wanted.current = id
+    if (!id) return
+    setCover(null)
+    try {
+      const file = await youtubeCover(id)
+      if (wanted.current === id) setCover(file)
+    } catch (e) {
+      if (wanted.current !== id) return
+      wanted.current = null
+      setCoverErr(errorText(e))
+    }
   }
 
   // Kéo thả file vào ô: nhận file đầu tiên, dùng lại đúng hàm kiểm của ô chọn file.
@@ -119,6 +144,10 @@ export function UploadForm({ onDone }: { onDone: () => Promise<void> }) {
           </label>
           {cover && <button type="button" className="link" onClick={() => pickCover(null)}>Bỏ hình</button>}
         </div>
+        <label className="compact">
+          Hoặc dán link YouTube để lấy ảnh bìa của video
+          <input type="url" inputMode="url" value={link} onChange={(e) => void pickLink(e.target.value)} onBlur={() => { if (link.trim() && !youtubeId(link)) setCoverErr('Link YouTube chưa đúng.') }} placeholder="https://youtu.be/..." />
+        </label>
         {coverErr && <p className="error" role="alert">{coverErr}</p>}
       </div>
 

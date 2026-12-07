@@ -54,6 +54,7 @@ const MESSAGES: Record<string, string> = {
   cover_too_large: 'Hình bìa quá lớn (cạnh dài nhất tối đa 4000 px).',
   cover_type: 'Hình bìa phải là jpg, png hoặc webp.',
   cover_empty: 'File hình trống.',
+  youtube_not_found: 'Không lấy được ảnh từ video này. Hãy kiểm tra link hoặc chọn hình khác.',
   bad_name: 'Tên cần từ 1 đến 80 ký tự.',
   duplicate: 'Tên này đã có. Hãy chọn tên khác.',
   forbidden: 'Bạn không có quyền làm việc này.',
@@ -136,6 +137,13 @@ export const api = {
   setBookVisibility: (id: number, visibility: 'private' | 'members') => call<{ ok: true }>('/books/' + id, json('PATCH', { visibility })),
   saveBookProgress: (id: number, b: { track_id: number; position_sec: number; speed: number }) =>
     call<{ ok: true; updated_at: string }>(`/books/${id}/progress`, json('PUT', b)),
+}
+
+// Ảnh bìa video YouTube, máy chủ tải hộ vì CSP không cho trang gọi thẳng ra ngoài.
+export async function youtubeCover(id: string): Promise<File> {
+  const r = await fetch('/api/youtube-cover/' + id, { headers: { 'X-Requested-With': 'fetch' } })
+  if (!r.ok) throw new ApiFail((await r.json().catch(() => ({}))).error ?? 'server_error', r.status)
+  return new File([await r.blob()], `youtube-${id}.jpg`, { type: 'image/jpeg' })
 }
 
 export const streamUrl = (id: number) => `/api/tracks/${id}/stream`
