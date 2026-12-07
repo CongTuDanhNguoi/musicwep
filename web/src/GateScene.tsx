@@ -1,8 +1,8 @@
-import { BACH_CAU, LANTERN, POODLE, THU_DONG, runs } from './Pixel'
+import { BACH_CAU, LANTERN, POODLE, runs } from './Pixel'
 
-// Cảnh trước cổng: cư xá dưới trăng (phía sau) và cậu thư đồng cầm đèn (ở gần).
+// Cảnh trước cổng: cư xá dưới trăng (phía sau) phía trước là người canh cổng (Attendant.tsx).
 // Chuyển động chỉ dùng transform/opacity (xem styles.css).
-// ajar: hé cửa khi đã nhận ra khách; open: mở hẳn khi vào nhà; talking: thư đồng đang nói.
+// ajar: hé cửa khi đã nhận ra khách; open: mở hẳn khi vào nhà.
 function Sprite({ rows, x, y, s = 1 }: { rows: string[]; x: number; y: number; s?: number }) {
   return (
     <g transform={`translate(${x} ${y}) scale(${s})`}>
@@ -51,7 +51,7 @@ const WIDE = [-800, -600, -400, -200, 0, 200, 400, 600, 800]
 export function GateScene({ ajar, open }: { ajar: boolean; open: boolean }) {
   return (
     <div className="scene gate" data-ajar={ajar ? '' : undefined} data-open={open ? '' : undefined}>
-      <svg viewBox="0 0 200 266" preserveAspectRatio="xMidYMax meet" shapeRendering="crispEdges" role="img" aria-label="Cư xá Bạch Câu Hiên dưới trăng">
+      <svg viewBox="0 0 200 296" preserveAspectRatio="xMidYMax meet" shapeRendering="crispEdges" role="img" aria-label="Cư xá Bạch Câu Hiên dưới trăng">
         <defs><clipPath id="arch"><path d={ARCH} /></clipPath></defs>
         <rect x="-900" y="-600" width="2000" height="820" fill="#0e1428" />
         <rect x="-900" y="60" width="2000" height="160" fill="#152041" />
@@ -153,37 +153,15 @@ export function GateScene({ ajar, open }: { ajar: boolean; open: boolean }) {
           ))}
         </g>
         {/* sân, đường đá, ao */}
-        <rect x="-900" y="196" width="2000" height="70" fill="#24362c" />
-        <path d="M88 196h24v10h4v14h4v18h4v28H76v-28h4v-18h4v-14h4z" fill="#3b4a3c" />
-        {[[92, 199, 16], [89, 207, 11], [102, 207, 9], [93, 217, 17], [86, 229, 14], [103, 229, 12], [91, 242, 20], [83, 255, 15], [102, 255, 16]].map(([x, y, w]) => <rect key={`${x},${y}`} x={x} y={y} width={w} height={y > 225 ? 7 : 5} fill="#8a846f" />)}
-        {[[10, 200], [30, 214], [54, 200], [140, 203], [168, 220], [190, 200], [-24, 210], [224, 206], [18, 244], [180, 250], [152, 236]].map(([x, y]) => <path key={x} d={`M${x} ${y}v-3h1.5v1.5h1.5v-3h1.5v4.5z`} fill="#4f7a45" />)}
+        <rect x="-900" y="196" width="2000" height="100" fill="#24362c" />
+        <path d="M88 196h24v10h4v14h4v18h4v28h4v30H72v-30h4h4v-18h4v-14h4z" fill="#3b4a3c" />
+        {[[92, 199, 16], [89, 207, 11], [102, 207, 9], [93, 217, 17], [86, 229, 14], [103, 229, 12], [91, 242, 20], [83, 255, 15], [102, 255, 16], [88, 269, 24], [80, 284, 18], [104, 284, 20]].map(([x, y, w]) => <rect key={`${x},${y}`} x={x} y={y} width={w} height={y > 225 ? 7 : 5} fill="#8a846f" />)}
+        {[[10, 200], [30, 214], [54, 200], [140, 203], [168, 220], [190, 200], [-24, 210], [224, 206], [18, 244], [180, 250], [152, 236], [40, 278], [170, 282]].map(([x, y]) => <path key={x} d={`M${x} ${y}v-3h1.5v1.5h1.5v-3h1.5v4.5z`} fill="#4f7a45" />)}
         <g className="pup"><Sprite rows={POODLE} x={126} y={192} /></g>
         {FIREFLIES.map(([x, y], i) => <rect key={x} className="firefly" style={{ animationDelay: `${i * -0.9}s` }} x={x} y={y} width="1.5" height="1.5" fill="#ffe08a" />)}
         {PETALS.map(([x, d]) => <rect key={x} className="petal" style={{ animationDelay: `${d}s` }} x={x} y="100" width="2" height="2" fill="#f6b3bd" />)}
         <rect className="flash" x="-900" y="-600" width="2000" height="820" fill="#ffe7b0" />
       </svg>
     </div>
-  )
-}
-
-// Cậu thư đồng ở gần: chớp mắt, mấp máy khi nói, đèn lồng đung đưa trên tay.
-export function Boy({ talking }: { talking: boolean }) {
-  return (
-    <svg className="boy" data-talking={talking ? '' : undefined} viewBox="0 -1 32 31" shapeRendering="crispEdges" role="img" aria-label="Cậu thư đồng cầm đèn lồng">
-      <rect className="halo" x="20" y="9" width="12" height="14" fill="#ffb454" />
-      <rect className="halo inner" x="22" y="11" width="8" height="10" fill="#ffd47a" />
-      <g className="body">
-        <Sprite rows={THU_DONG} x={0} y={0} />
-        <g className="blink" fill="#e9c9a3"><rect x="5" y="9" width="2" height="2" /><rect x="11" y="9" width="2" height="2" /></g>
-        <rect className="mouth" x="8" y="12" width="2" height="2" fill="#3d150f" />
-        {/* cán đèn */}
-        <path d="M17 18h2v-1h2v-1h2v-1h2v-1h2v1h-2v1h-2v1h-2v1h-2v1h-2z" fill="#8d6a45" />
-        <g className="held">
-          <rect x="26" y="13" width="0.5" height="2" fill="#c9bd9f" />
-          <Sprite rows={LANTERN} x={23.5} y={15} />
-          <rect className="flame" x="25" y="17" width="2" height="3" fill="#ffd47a" />
-        </g>
-      </g>
-    </svg>
   )
 }

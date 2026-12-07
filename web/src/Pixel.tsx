@@ -15,8 +15,6 @@ export const PALETTE: Record<string, string> = {
   O: '#d9c9a3', // vết trăng
   E: '#7a2218', // lồng đèn tối
   F: '#b3392b', // lồng đèn
-  T: '#3f7a6d', // áo thư đồng
-  P: '#e8929a', // má hồng
 }
 
 // Bạch Câu, linh vật của app: tóc đen dài, áo trắng, trâm vàng.
@@ -42,40 +40,6 @@ export const BACH_CAU = [
   '.GWWGWWWWWWWWWWGWWG.',
   '.GWWGWWWWWWWWWWGWWG.',
   '.GGGGGGGGGGGGGGGGGG.',
-]
-
-// Cậu thư đồng canh cổng: búi tóc buộc dải đỏ, má hồng, áo xanh.
-export const THU_DONG = [
-  '.......KKKK.........',
-  '......KKKKKK........',
-  '......RRRRRR........',
-  '....KKKKKKKKKK......',
-  '...KKKKKKKKKKKK.....',
-  '..KKKKKKKKKKKKKK....',
-  '..KKKSSSSSSSSKKK....',
-  '..KKSSSSSSSSSSKK....',
-  '..KSSSSSSSSSSSSK....',
-  '..KSSBBSSSSBBSSK....',
-  '..SSSBBSSSSBBSSS....',
-  '...SPSSSSSSSSPS.....',
-  '...SSSSSRRSSSSS.....',
-  '....SSSSSSSSSS......',
-  '......SSSSSS........',
-  '....TTWWSSWWTT......',
-  '...TTTTWWWWTTTT.....',
-  '..TTTTTTWWTTTTTT....',
-  '.TTTTTTTTTTTTTTTSS..',
-  '.TTTTTTTTTTTTTTTSS..',
-  '.SSTTTTTTTTTTTTT....',
-  '.SS.RRRRRRRRRR......',
-  '....TTTTTTRTTT......',
-  '...TTTTTTTRTTTT.....',
-  '...TTTTTTTTTTTT.....',
-  '..TTTTTTTTTTTTTT....',
-  '..GGGGGGGGGGGGGG....',
-  '....WWW....WWW......',
-  '....WWW....WWW......',
-  '...KKKK....KKKK.....',
 ]
 
 // Chú chó poodle nâu của Bạch Câu.

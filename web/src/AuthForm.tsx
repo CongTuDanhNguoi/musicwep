@@ -1,7 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { api, errorText, type User } from './api'
 import { Logo } from './Brand'
-import { Boy, GateScene } from './GateScene'
+import { Attendant } from './Attendant'
+import { GateScene } from './GateScene'
 
 // Link Facebook của chủ nhà, hiện cho khách chưa có thư mời.
 const FB_LINK = 'https://www.facebook.com/nguyen.vo.thanh.bao'
@@ -108,7 +109,7 @@ export function AuthForm({ onDone }: { onDone: (u: User) => void }) {
             <span className="speaker">Thư đồng</span>
             <Say text={line} onTalk={setTalking} />
           </div>
-          <Boy talking={talking} />
+          <Attendant talking={talking} />
         </div>
       </div>
 

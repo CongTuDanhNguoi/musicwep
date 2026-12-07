@@ -582,9 +582,10 @@ dialog.full { position: fixed; inset: 0; width: 100%; height: 100dvh; margin: 0;
 .actor { position: absolute; bottom: 0; left: max(8px, calc(50% - 250px)); pointer-events: none; }
 /* Màn hình rộng: cậu bé đứng lệch trái để bong bóng không che cổng. */
 @media (min-width: 900px) { .actor { left: calc(50% - 420px); } }
-.boy { display: block; width: clamp(140px, 40vw, 190px); height: auto; margin-bottom: -4px; }
-.bubble { position: absolute; bottom: 66%; left: 66%; width: max-content; max-width: min(260px, calc(100vw - 130px)); padding: 10px 14px 12px; background: #fbf3dc; color: var(--ink); border: 3px solid var(--ink); box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.4); pointer-events: auto; transform-origin: 0 100%; animation: bubble-in 260ms var(--ease-out) both; }
-.bubble::after { content: ''; position: absolute; right: calc(100% + 3px); bottom: 8px; width: 16px; height: 18px; background: var(--ink); clip-path: polygon(100% 0, 100% 100%, 0 100%, 0 75%, 25% 75%, 25% 50%, 50% 50%, 50% 25%, 75% 25%, 75% 0); }
+.attendant { display: block; width: clamp(170px, 50vw, 250px); height: auto; overflow: visible; }
+.attendant image { image-rendering: pixelated; }
+.bubble { position: absolute; bottom: 38%; left: 81%; width: max-content; max-width: min(260px, calc(100vw - 170px)); padding: 10px 14px 12px; background: #fbf3dc; color: var(--ink); border: 3px solid var(--ink); box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.4); pointer-events: auto; transform-origin: 0 100%; animation: bubble-in 260ms var(--ease-out) both; }
+.bubble::after { content: ''; position: absolute; right: calc(100% + 3px); top: 8px; width: 16px; height: 18px; background: var(--ink); clip-path: polygon(100% 0, 100% 100%, 0 100%, 0 75%, 25% 75%, 25% 50%, 50% 50%, 50% 25%, 75% 25%, 75% 0); }
 .bubble[data-bad] { border-color: #9a2a1d; }
 .bubble[data-bad]::after { background: #9a2a1d; }
 .speaker { display: block; font-size: 0.7rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #8a2c20; }
@@ -609,20 +610,18 @@ dialog.full { position: fixed; inset: 0; width: 100%; height: 100dvh; margin: 0;
 .scene.gate[data-ajar] .door.right { transform: translateX(3px); }
 .scene.gate[data-open] .door.left { transform: translateX(-17px); }
 .scene.gate[data-open] .door.right { transform: translateX(17px); }
-.scene.gate svg { transform-origin: 50% 67%; transition: transform 1300ms var(--ease-io); }
+.scene.gate svg { transform-origin: 50% 61%; transition: transform 1300ms var(--ease-io); }
 .scene.gate[data-open] svg { transform: scale(1.5); }
 .scene.gate .flash { opacity: 0; pointer-events: none; transition: opacity 500ms ease-in 800ms; }
 .scene.gate[data-open] .flash { opacity: 0.85; }
 .scene.gate .pup { animation: bob 0.9s steps(2) infinite; }
-.boy .body { animation: bob 2.2s steps(2) infinite; }
-.boy .blink { opacity: 0; animation: blink 3.8s steps(1) infinite; }
-.boy .mouth { opacity: 0; }
-.boy[data-talking] .mouth { animation: flap 0.24s steps(1) infinite; }
-.boy .held { transform-box: fill-box; transform-origin: 50% 0; animation: st-sway 2.4s ease-in-out infinite alternate; }
-.boy .flame { animation: st-glow 0.7s steps(3) infinite alternate; }
-.boy .halo { opacity: 0.12; transform-box: fill-box; transform-origin: center; animation: lamp-halo 2.4s ease-in-out infinite alternate; }
-.boy .halo.inner { opacity: 0.2; }
-@keyframes lamp-halo { from { transform: scale(0.9); opacity: 0.08; } to { transform: scale(1.15); opacity: 0.22; } }
+.attendant .body { animation: bob 2.2s steps(2) infinite; }
+.attendant .blink { opacity: 0; animation: blink 3.8s steps(1) infinite; }
+.attendant .mouth { opacity: 0; }
+.attendant[data-talking] .mouth { animation: flap 0.24s steps(1) infinite; }
+.attendant .held { transform-box: fill-box; transform-origin: 50% 0; animation: st-sway 2.4s ease-in-out infinite alternate; }
+.attendant .halo { opacity: 0.16; transform-box: fill-box; transform-origin: center; animation: lamp-halo 2.4s ease-in-out infinite alternate; }
+@keyframes lamp-halo { from { transform: scale(0.9); opacity: 0.1; } to { transform: scale(1.12); opacity: 0.24; } }
 @keyframes bubble-in { from { opacity: 0; transform: scale(0.8); } to { opacity: 1; transform: none; } }
 .scene.gate .halo2 { transform-box: fill-box; transform-origin: center; animation: halo-pulse 6s ease-in-out infinite alternate; }
 @keyframes halo-pulse { from { opacity: 0.05; transform: scale(0.94); } to { opacity: 0.15; transform: scale(1.05); } }
