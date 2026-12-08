@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { api, errorText, type User } from './api'
 import { Logo } from './Brand'
+import { inAppBrowser } from './format'
 import { Attendant } from './Attendant'
 import { GateScene } from './GateScene'
 
@@ -9,7 +10,7 @@ const FB_LINK = 'https://www.facebook.com/nguyen.vo.thanh.bao'
 // Nhớ tên đã vào lần trước trên máy này, để người quen khỏi gõ lại.
 const LAST_NAME = 'ncp-name'
 
-type Step = 'ask' | 'login' | 'letter' | 'stranger' | 'register'
+type Step = 'ask' | 'login' | 'letter' | 'stranger' | 'register' | 'browser'
 
 const LINES: Record<Step, string> = {
   ask: 'Vị bằng hữu, ngươi là ai?',
@@ -17,6 +18,7 @@ const LINES: Record<Step, string> = {
   letter: 'Tiên sinh bình thường sợ người lạ, ngươi có thư của huynh ấy không?',
   stranger: 'Hay là ngươi viết thư cho huynh ấy đi.',
   register: 'Đúng là thư của huynh ấy. Mời ghi danh.',
+  browser: 'Khoan đã. Trong Facebook hay Zalo, tắt màn hình là nhạc im. Bấm ⋯ ở góc, chọn Mở bằng trình duyệt rồi hãy vào.',
 }
 
 // Lời thư đồng hiện dần; chạm vào là hiện hết. Phần chưa hiện vẫn giữ chỗ để khung không nhảy.
@@ -64,6 +66,14 @@ export function AuthForm({ onDone }: { onDone: (u: User) => void }) {
     setStep(next)
   }
 
+  // Nhắc đổi trình duyệt trước khi gõ mật khẩu: đăng nhập trong Facebook rồi sang Chrome thì phải gõ lại từ đầu.
+  const [then, setThen] = useState<'login' | 'register'>('login')
+  const welcome = (next: 'login' | 'register') => {
+    if (!inAppBrowser(navigator.userAgent)) return go(next)
+    setThen(next)
+    go('browser')
+  }
+
   const run = async (e: FormEvent, task: () => Promise<void>) => {
     e.preventDefault()
     setBusy(true)
@@ -80,11 +90,11 @@ export function AuthForm({ onDone }: { onDone: (u: User) => void }) {
   const knock = (e: FormEvent) => run(e, async () => {
     await api.knock(name.trim())
     setUsername(name.trim())
-    go('login')
+    welcome('login')
   })
   const showLetter = (e: FormEvent) => run(e, async () => {
     await api.checkInvite(invite.trim().toUpperCase())
-    go('register')
+    welcome('register')
   })
   const login = (e: FormEvent) => run(e, async () => enter(await api.login(username, password)))
   const register = (e: FormEvent) => {
@@ -97,7 +107,7 @@ export function AuthForm({ onDone }: { onDone: (u: User) => void }) {
 
   // Báo lỗi cũng là lời thư đồng nói, nằm trong bong bóng.
   const line = open ? 'Mời vào, tiên sinh đang đợi.' : error || LINES[step]
-  const back = <button type="button" className="back-link" onClick={() => go(step === 'register' || step === 'stranger' ? 'letter' : 'ask')}>Quay lại</button>
+  const back = <button type="button" className="back-link" onClick={() => go(step === 'register' || step === 'stranger' || (step === 'browser' && then === 'register') ? 'letter' : 'ask')}>Quay lại</button>
 
   return (
     <main className="auth">
@@ -138,6 +148,13 @@ export function AuthForm({ onDone }: { onDone: (u: User) => void }) {
         {step === 'stranger' && (
           <>
             {FB_LINK && <a className="choice" href={FB_LINK} target="_blank" rel="noopener noreferrer">Viết thư qua Facebook</a>}
+            {back}
+          </>
+        )}
+
+        {step === 'browser' && (
+          <>
+            <button type="button" className="choice" onClick={() => go(then)}>Ta cứ vào ở đây</button>
             {back}
           </>
         )}
