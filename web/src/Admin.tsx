@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useUi } from './Dialogs'
 import { Icon } from './Icons'
-import { api, errorText, fmtBytes, type AdminInvite, type AdminTrack, type AdminUser, type BgmSlot, type Stats, type Track } from './api'
+import { api, errorText, fmtBytes, type AdminInvite, type AdminTrack, type AdminUser, type BgmSlot, type Stats } from './api'
 
 type Section = 'users' | 'invites' | 'tracks' | 'bgm' | 'stats'
 
@@ -186,38 +186,49 @@ function Tracks() {
 const BGM_PARTS: [BgmSlot, string][] = [['gate', 'Màn mở đầu'], ['home', 'Sau khi đăng nhập'], ['study', 'Thư phòng']]
 
 function BgmView() {
-  const { data, error: loadError, load } = useLoad<[Record<BgmSlot, number>, Track[]]>(loadBgm)
+  const { data, error: loadError, load } = useLoad<Record<BgmSlot, string>>(api.bgmNames)
+  const [busy, setBusy] = useState<BgmSlot | null>(null)
+  const [over, setOver] = useState<BgmSlot | null>(null)
   const [error, setError] = useState('')
   if (loadError) return <p className="error" role="alert">{loadError}</p>
   if (!data) return null
-  const [chosen, all] = data
-  const tracks = all.filter((t) => t.visibility === 'members')
-  const pick = async (slot: BgmSlot, id: number) => {
+  const change = async (slot: BgmSlot, fn: () => Promise<unknown>) => {
+    setBusy(slot)
+    setError('')
     try {
-      await api.setBgm(slot, id)
+      await fn()
       await load()
       window.dispatchEvent(new Event('ncp:bgm'))
-      setError('')
     } catch (e) { setError(errorText(e)) }
+    setBusy(null)
+  }
+  const take = (slot: BgmSlot, file: File | undefined) => {
+    if (!file || busy) return
+    if (!file.name.toLowerCase().endsWith('.mp3')) return setError('File này không phải mp3.')
+    void change(slot, () => api.setBgm(slot, file))
   }
   return (
     <div className="bgm-set">
-      <p className="muted">Chọn trong các bài công khai; bài sẽ lặp lại mãi. Bài của màn mở đầu thì người chưa đăng nhập cũng nghe được.</p>
+      <p className="muted">Thả file mp3 vào từng phần; nhạc sẽ lặp lại mãi. Bài của màn mở đầu thì người chưa đăng nhập cũng nghe được.</p>
       {error && <p className="error" role="alert">{error}</p>}
       {BGM_PARTS.map(([slot, label]) => (
-        <label key={slot}>
-          {label}
-          <select value={chosen[slot]} onChange={(e) => void pick(slot, Number(e.target.value))}>
-            <option value={0}>Không có nhạc</option>
-            {tracks.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}
-          </select>
-        </label>
+        <div key={slot}>
+          <strong>{label}</strong>
+          <label
+            className={over === slot ? 'drop over' : 'drop'}
+            onDragOver={(e) => { e.preventDefault(); setOver(slot) }}
+            onDragLeave={() => setOver(null)}
+            onDrop={(e) => { e.preventDefault(); setOver(null); take(slot, e.dataTransfer.files[0]) }}
+          >
+            <span aria-live="polite">{busy === slot ? 'Đang tải lên…' : data[slot] ? `✓ ${data[slot]}` : 'Kéo thả hoặc chọn file mp3'}</span>
+            <input type="file" accept=".mp3,audio/mpeg" disabled={!!busy} aria-label={`Nhạc nền: ${label}`} onChange={(e) => { take(slot, e.target.files?.[0]); e.target.value = '' }} />
+          </label>
+          {data[slot] && <button className="link danger" disabled={!!busy} onClick={() => void change(slot, () => api.removeBgm(slot))}>Gỡ nhạc</button>}
+        </div>
       ))}
     </div>
   )
 }
-
-const loadBgm = () => Promise.all([api.bgm(), api.tracks()])
 
 function StatsView() {
   const { data, error } = useLoad<Stats>(api.adminStats)
