@@ -6,7 +6,7 @@ import { one, query, tx } from '../db.js'
 import { ApiError, requireUser } from '../http.js'
 import { purgeTrack, trackPublic, trackVisible } from './tracks.js'
 import { validName } from '../validate.js'
-import { coverError, redrawCover, sendRanged } from '../media.js'
+import { coverError, MAX_IMAGE_BYTES, redrawCover, sendRanged } from '../media.js'
 
 // Thư phòng: thể loại riêng của từng người; sách là danh sách chương có thứ tự.
 // Sách riêng tư chỉ chủ xem được; sách công khai (members) mọi thành viên nghe được, như bài nhạc công khai.
@@ -166,9 +166,9 @@ export function registerBookRoutes(router, cfg) {
     })
   })
 
-  const coverUpload = multer({ dest: join(cfg.storageDir, 'tmp'), limits: { files: 1, fields: 2 } }).single('cover')
+  const coverUpload = multer({ dest: join(cfg.storageDir, 'tmp'), limits: { files: 1, fields: 2, fileSize: MAX_IMAGE_BYTES } }).single('cover')
   router.post('/books/:id/cover', (req, res, next) => {
-    coverUpload(req, res, async (err) => {
+    requireUser(req).then(() => coverUpload(req, res, async (err) => {
       const c = req.file
       const cleanup = () => (c ? fs.unlink(c.path).catch(() => {}) : null)
       try {
@@ -190,7 +190,7 @@ export function registerBookRoutes(router, cfg) {
         await cleanup()
         next(e)
       }
-    })
+    }), next)
   })
 
   router.get('/books/:id/cover', async (req, res) => {

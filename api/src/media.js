@@ -1,5 +1,6 @@
 import { createReadStream, promises as fs } from 'node:fs'
 import { extname } from 'node:path'
+import { pipeline } from 'node:stream'
 import { ApiError } from './http.js'
 import { isMp3Head, MAX_COVER_SIDE } from './validate.js'
 
@@ -30,6 +31,8 @@ export async function audioError(path, origName, size, kind = 'music') {
   }
 }
 
+export const MAX_IMAGE_BYTES = 15 * 1024 * 1024
+
 // Trả về mã lỗi, hoặc null nếu là ảnh jpg/png/webp đủ kích thước.
 export async function coverError(path, size) {
   if (!size) return 'cover_empty'
@@ -49,6 +52,7 @@ export async function coverError(path, size) {
 export async function redrawCover(src, dest) {
   const sharp = await loadSharp()
   await sharp(src)
+    .rotate() // xoay theo thông tin của máy ảnh trước khi nó bị bỏ đi
     .resize(600, 600, { fit: 'cover', position: 'centre' })
     .jpeg({ quality: 85 })
     .toFile(dest)
@@ -95,7 +99,6 @@ export async function sendRanged(req, res, path, mime, cache) {
     'Cache-Control': cache,
     'Content-Disposition': 'inline',
   })
-  const stream = createReadStream(path, { start, end })
-  stream.on('error', () => res.destroy())
-  stream.pipe(res)
+  // pipeline đóng file cả khi người nghe ngắt giữa chừng (tua, đổi bài); pipe() thì để file mở mãi.
+  pipeline(createReadStream(path, { start, end }), res, () => {})
 }

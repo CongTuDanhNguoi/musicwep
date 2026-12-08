@@ -61,7 +61,8 @@ export function registerPlaylistRoutes(router) {
   router.delete('/playlists/:id', async (req, res) => {
     const u = await requireUser(req)
     const id = Number(req.params.id)
-    await ownPlaylist(id, u.id)
+    // Sách phải xóa qua /books/:id để file chương và bìa cũng được dọn.
+    if ((await ownPlaylist(id, u.id)).kind !== 'playlist') throw new ApiError('not_found', 404)
     await query('DELETE FROM playlists WHERE id = ?', [id])
     res.json({ ok: true })
   })
@@ -85,9 +86,8 @@ export function registerPlaylistRoutes(router) {
 
     await tx(async (q) => {
       await q('DELETE FROM playlist_tracks WHERE playlist_id = ?', [id])
-      for (let pos = 0; pos < ids.length; pos++) {
-        await q('INSERT INTO playlist_tracks (playlist_id, track_id, position) VALUES (?, ?, ?)', [id, ids[pos], pos])
-      }
+      // Một lệnh cho cả danh sách: sách vài trăm chương không phải ghi từng dòng.
+      if (ids.length) await q('INSERT INTO playlist_tracks (playlist_id, track_id, position) VALUES ?', [ids.map((tid, pos) => [id, tid, pos])])
     })
     res.json({ ok: true })
   })

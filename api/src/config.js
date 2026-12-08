@@ -1,4 +1,4 @@
-import { cpSync, existsSync, mkdirSync, readdirSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -6,18 +6,21 @@ const here = dirname(fileURLToPath(import.meta.url))
 
 // Hostinger đặt mỗi lần triển khai vào hbuilds/versions/<mã>/nodejs, nên storage cạnh code bị bỏ lại ở bản cũ.
 // Thấy mẫu đó thì lưu ở domains/<site>/storage (không đổi giữa các lần triển khai) và gom dữ liệu từ các bản cũ.
-// shortcut: copy mọi bản cũ mỗi lần khởi động (bỏ qua file đã có), gọn khi ít bản; nếu hosting giữ nhiều bản thì chỉ gom một lần.
+// Chỉ gom đúng một lần (đánh dấu bằng file .da-gom), nếu không thì file đã xóa sẽ sống lại ở lần khởi động sau.
 function hostingStorage() {
   const m = /^(.*)[\\/]hbuilds[\\/]versions[\\/]([^\\/]+)[\\/]/.exec(here)
   if (!m) return null
   const dir = resolve(m[1], 'storage')
   try {
     mkdirSync(dir, { recursive: true })
+    const done = resolve(dir, '.da-gom')
+    if (existsSync(done)) return dir
     const versions = resolve(m[1], 'hbuilds', 'versions')
     for (const v of readdirSync(versions)) {
       const old = resolve(versions, v, 'nodejs', 'storage')
       if (v !== m[2] && existsSync(old)) cpSync(old, dir, { recursive: true, force: false })
     }
+    writeFileSync(done, new Date().toISOString())
   } catch (e) {
     console.error('Không gom được dữ liệu từ bản cũ:', e.message)
   }

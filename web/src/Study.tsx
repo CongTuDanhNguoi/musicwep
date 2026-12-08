@@ -494,26 +494,31 @@ function ChapterUpload({ book, onAdded }: { book: BookDetail; onAdded: () => Pro
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     if (!files.length || !rights || state) return
-    const ids = book.items.map((it) => it.id)
     let done = 0
+    let loose = 0 // file đã tải nhưng chưa gắn được vào sách
     try {
       for (const file of files) {
         setState({ n: done + 1, total: files.length, pct: 0 })
+        // Đọc lại sách mỗi chương: trong lúc tải có thể đã xóa chương hoặc đổi công khai/riêng tư.
+        const before = await api.book(book.id)
         const f = new FormData()
-        f.set('title', file.name.replace(AUDIO_EXT, '').slice(0, 120).trim() || `Chương ${ids.length + 1}`)
-        f.set('visibility', book.visibility)
+        f.set('title', file.name.replace(AUDIO_EXT, '').slice(0, 120).trim() || `Chương ${before.items.length + 1}`)
+        f.set('visibility', before.visibility)
         f.set('kind', 'audio')
         f.set('rights', '1')
         f.set('audio', file)
         const up = await uploadTrack(f, (pct) => setState({ n: done + 1, total: files.length, pct })).promise
-        ids.push(up.id)
-        await api.setPlaylistTracks(book.id, ids)
+        loose = up.id
+        const now = await api.book(book.id)
+        await api.setPlaylistTracks(book.id, [...now.items.map((it) => it.id), up.id])
+        loose = 0
         done++
       }
       toast(`Đã thêm ${done} chương.`)
       setFiles([])
       setRights(false)
     } catch (err) {
+      if (loose) await api.remove(loose).catch(() => {})
       toast(`${errorText(err)} Đã thêm ${done}/${files.length} chương.`)
       setFiles(files.slice(done)) // còn lại để bấm tải tiếp
     } finally {

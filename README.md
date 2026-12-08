@@ -56,14 +56,14 @@ bash tools/smoke.sh
 3. Chạy `npm run build` trong `web/`. Chép nội dung `web/dist/` (kèm `.htaccess`) vào `public_html/`.
 4. Chép cả thư mục `api/` vào `public_html/api/`.
 5. Đặt `upload_max_filesize` và `post_max_size` từ 25M trở lên. Bắt buộc dùng HTTPS.
-6. Chạy `db/migrations/002_playlists_history.sql` sau file 001.
+6. Chạy `db/migrations/002_playlists_history.sql` sau file 001, rồi `003_thu_phong.sql`, rồi `004_sach_cong_khai.sql`, đúng thứ tự.
 7. Tạo admin đầu tiên bằng `tools/tao-admin.php` qua SSH. Mã mời tạo trong trang Quản trị.
 
 PHP cần các phần mở rộng `pdo_mysql`, `gd` (có WebP), `fileinfo`.
 
 ## Sao lưu
 
-`tools/backup.sh` dump MySQL và nén `storage/audio`, `storage/covers`, giữ 7 bản. Đặt `STORAGE_DIR`, `DB_USER`, `DB_PASS`, `DB_NAME` rồi chạy bằng cron mỗi đêm. Nó chỉ chép trong cùng hosting, nên mỗi tuần hãy tải một bản về máy, và thử khôi phục một lần trước khi mở cho bạn bè.
+`tools/backup.sh` dump MySQL và nén `storage/audio`, `storage/covers`, `storage/avatars`, giữ 7 bản. Đặt `STORAGE_DIR`, `DB_USER`, `DB_PASS`, `DB_NAME` rồi chạy bằng cron mỗi đêm. Nó chỉ chép trong cùng hosting, nên mỗi tuần hãy tải một bản về máy, và thử khôi phục một lần trước khi mở cho bạn bè.
 
 ## Đưa lên hosting (PHP + MySQL)
 

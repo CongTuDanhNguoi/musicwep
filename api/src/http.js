@@ -101,5 +101,6 @@ export async function checkAttempts(req, key) {
 }
 
 export async function recordAttempt(req, key) {
+  await query('DELETE FROM login_attempts WHERE at < (NOW() - INTERVAL 1 DAY)')
   await query('INSERT INTO login_attempts (ip, username) VALUES (?, ?)', [req.ip, key])
 }

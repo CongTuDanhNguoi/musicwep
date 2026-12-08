@@ -1,5 +1,5 @@
 import express from 'express'
-import { mkdir } from 'node:fs/promises'
+import { mkdir, readdir, stat, unlink } from 'node:fs/promises'
 import { join } from 'node:path'
 import { ApiError, requireCsrfHeader, setSecret } from './http.js'
 import { registerAuthRoutes } from './routes/auth.js'
@@ -16,6 +16,15 @@ const CSP = "default-src 'self'; img-src 'self' data:; media-src 'self'; style-s
 // Những đường dẫn của mã nguồn và dữ liệu không được phục vụ như file tĩnh.
 const PRIVATE_PATH = /^\/(server\.js|package(-lock)?\.json|node_modules|api|db|scripts|storage)(\/|$)/
 
+// File tải dở còn lại sau khi máy chủ khởi động lại. Chỉ xóa file cũ hơn một ngày, kẻo đụng bản đang chạy song song.
+async function clearOldUploads(dir) {
+  for (const name of await readdir(dir)) {
+    const path = join(dir, name)
+    const s = await stat(path).catch(() => null)
+    if (s?.isFile() && Date.now() - s.mtimeMs > 86400_000) await unlink(path).catch(() => {})
+  }
+}
+
 function errorHandler(err, req, res, _next) {
   if (err instanceof ApiError) return res.status(err.status).json({ error: err.code })
   if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'bad_json' })
@@ -29,6 +38,7 @@ export async function createApp(cfg) {
   for (const d of ['audio', 'covers', 'tmp']) {
     await mkdir(join(cfg.storageDir, d), { recursive: true })
   }
+  await clearOldUploads(join(cfg.storageDir, 'tmp'))
 
   const app = express()
   app.disable('x-powered-by')

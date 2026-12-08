@@ -4,7 +4,7 @@ import { extname, join } from 'node:path'
 import multer from 'multer'
 import { one, query } from '../db.js'
 import { ApiError, requireUser } from '../http.js'
-import { audioError, coverError, redrawCover, sendRanged } from '../media.js'
+import { audioError, coverError, MAX_IMAGE_BYTES, redrawCover, sendRanged } from '../media.js'
 import { validTitle } from '../validate.js'
 
 // Quy tắc xem bài: một chỗ duy nhất. Dùng cho stream, cover, playlist và lịch sử.
@@ -68,7 +68,7 @@ export function registerTrackRoutes(router, cfg) {
       sql += ' AND t.title LIKE ?'
       args.push(`%${q.replace(/[\\%_]/g, '\\$&')}%`)
     }
-    const rows = await query(`${sql} ORDER BY t.created_at DESC, t.id DESC LIMIT 500`, args)
+    const rows = await query(`${sql} ORDER BY t.created_at DESC, t.id DESC`, args)
     res.json(rows.map((r) => trackPublic(r, u.id)))
   })
 
@@ -149,9 +149,9 @@ export function registerTrackRoutes(router, cfg) {
   })
 
   // Đổi hình bìa của bài đã đăng. Hình cũ bị xóa sau khi hình mới đã ghi xong.
-  const coverUpload = multer({ dest: tmpDir, limits: { files: 1, fields: 2 } }).single('cover')
+  const coverUpload = multer({ dest: tmpDir, limits: { files: 1, fields: 2, fileSize: MAX_IMAGE_BYTES } }).single('cover')
   router.post('/tracks/:id/cover', (req, res, next) => {
-    coverUpload(req, res, async (err) => {
+    requireUser(req).then(() => coverUpload(req, res, async (err) => {
       const c = req.file
       const cleanup = () => (c ? fs.unlink(c.path).catch(() => {}) : null)
       try {
@@ -176,7 +176,7 @@ export function registerTrackRoutes(router, cfg) {
         await cleanup()
         next(e)
       }
-    })
+    }), next)
   })
 
   router.delete('/tracks/:id', async (req, res) => {
