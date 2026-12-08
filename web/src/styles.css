@@ -467,7 +467,12 @@ dialog.full { position: fixed; inset: 0; width: 100%; height: 100dvh; margin: 0;
 .chips button[aria-pressed='true'] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
 .chips .chip-add { border-style: dashed; }
 .study-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; }
-.study-tools select, .sheet-body select { min-height: 44px; padding: 0 8px; background: #fbf5e4; color: var(--ink); border: 2px solid #8d7a55; border-radius: 0; font: inherit; }
+.admin-head + .seg { display: flex; flex-wrap: wrap; }
+.admin-head + .seg button { flex: 1 0 30%; }
+.bgm-set, .bgm-set label { display: grid; gap: 12px; }
+.bgm-set label { gap: 6px; }
+.bgm-set select { width: 100%; min-width: 0; }
+.study-tools select, .sheet-body select, .bgm-set select { min-height: 44px; padding: 0 8px; background: #fbf5e4; color: var(--ink); border: 2px solid #8d7a55; border-radius: 0; font: inherit; }
 
 /* Giá sách: mỗi ô đứng trên một thanh gỗ */
 .shelf { list-style: none; margin: 8px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); row-gap: 18px; }

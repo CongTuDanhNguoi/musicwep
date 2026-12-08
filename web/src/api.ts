@@ -122,6 +122,8 @@ export const api = {
   adminCreateInvite: (max_uses: number, days: number) => call<{ code: string }>('/admin/invites', json('POST', { max_uses, days })),
   adminRevokeInvite: (id: number) => call<{ ok: true }>('/admin/invites/' + id, { method: 'DELETE' }),
   adminTracks: () => call<AdminTrack[]>('/admin/tracks'),
+  bgm: () => call<Record<BgmSlot, number>>('/bgm'),
+  setBgm: (slot: BgmSlot, trackId: number) => call<{ ok: boolean }>(`/admin/bgm/${slot}`, json('PUT', { track_id: trackId })),
   adminHideTrack: (id: number, hidden: boolean) => call<{ ok: true }>('/admin/tracks/' + id, json('PATCH', { hidden })),
   adminDeleteTrack: (id: number) => call<{ ok: true }>('/admin/tracks/' + id, { method: 'DELETE' }),
   adminStats: () => call<Stats>('/admin/stats'),
@@ -160,6 +162,8 @@ export async function youtubeCover(id: string): Promise<File> {
 
 export const streamUrl = (id: number) => `/api/tracks/${id}/stream`
 export const coverUrl = (id: number) => `/api/tracks/${id}/cover`
+export type BgmSlot = 'gate' | 'home' | 'study'
+export const bgmUrl = (slot: BgmSlot, id: number) => `/api/bgm/${slot}?v=${id}`
 export const bookCoverUrl = (id: number, v: number) => `/api/books/${id}/cover?v=${v}`
 // v đổi mỗi lần người dùng đổi ảnh, để trình duyệt không dùng ảnh cũ.
 export const avatarUrl = (id: number, v: number) => `/api/users/${id}/avatar?v=${v}`

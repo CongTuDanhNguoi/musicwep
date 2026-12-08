@@ -2,6 +2,7 @@ import { inAppBrowser } from './format'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, avatarUrl, errorText, type Track, type User } from './api'
 import { Admin } from './Admin'
+import { Bgm } from './Bgm'
 import { AuthForm } from './AuthForm'
 import { Avatar } from './Avatar'
 import { Background } from './Background'
@@ -207,7 +208,7 @@ export function App() {
   }
 
   if (!ready) return <><Background /><div className="boot"><Logo big /></div></>
-  if (!user) return <><Background /><AuthForm onDone={setUser} /></>
+  if (!user) return <><Background /><AuthForm onDone={setUser} /><Bgm slot="gate" /></>
 
   const current = queue[index] ?? null
   const currentId = current?.id ?? null
@@ -383,6 +384,7 @@ export function App() {
         </div>
       </Sheet>
       {changingPassword && <ChangePassword username={user.username} onClose={() => setChangingPassword(false)} />}
+      <Bgm slot={tab === 'study' ? 'study' : 'home'} />
     </QueueCtx.Provider>
   )
 }
