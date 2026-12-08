@@ -585,7 +585,7 @@ dialog.full { position: fixed; inset: 0; width: 100%; height: 100dvh; margin: 0;
 .seg.minor button { flex: 0 0 auto; padding: 0 14px; background: var(--raised); color: var(--muted-on-dark); border-bottom: 3px solid transparent; }
 .seg.minor button.on { background: var(--raised); color: var(--amber); border-bottom-color: var(--amber); }
 
-/* ---------- cổng vào: cảnh cư xá, thư đồng và bong bóng thoại ---------- */
+/* ---------- cổng vào: cảnh cư xá, thị nữ và bong bóng thoại ---------- */
 .auth { position: relative; max-width: none; margin: 0; padding: 0; gap: 0; display: flex; flex-direction: column; min-height: 100dvh; background: #24362c; }
 .stage { position: relative; flex: 1; min-height: 400px; background: #0e1428; }
 .stage .scene.gate { position: absolute; inset: 0; border: 0; background: none; }

@@ -14,7 +14,7 @@ const inviteOk = (c) => !!c && !c.revoked && c.used_count < c.max_uses && (c.exp
 const attemptKey = (name) => name.slice(0, 40)
 
 export function registerAuthRoutes(router) {
-  // Cổng: thư đồng chỉ cho biết tên này có trong nhà hay không. Đoán sai bị chặn như đoán mật khẩu.
+  // Cổng: thị nữ chỉ cho biết tên này có trong nhà hay không. Đoán sai bị chặn như đoán mật khẩu.
   router.post('/auth/knock', async (req, res) => {
     const name = String(req.body?.name ?? '').trim()
     await checkAttempts(req, 'knock')

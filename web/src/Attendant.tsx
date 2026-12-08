@@ -5,7 +5,7 @@ import lady from './art/thi-nu.png'
 
 export function Attendant({ talking }: { talking: boolean }) {
   return (
-    <svg className="attendant" data-talking={talking ? '' : undefined} viewBox="-12 0 140 200" shapeRendering="crispEdges" role="img" aria-label="Thư đồng áo xanh, tay cầm đèn lồng">
+    <svg className="attendant" data-talking={talking ? '' : undefined} viewBox="-12 0 140 200" shapeRendering="crispEdges" role="img" aria-label="Thị nữ áo xanh, tay cầm đèn lồng">
       <ellipse className="halo" cx="3" cy="104" rx="24" ry="26" fill="#ffb454" />
       <g className="body">
         <image href={lady} width="128" height="200" />

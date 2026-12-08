@@ -21,7 +21,7 @@ const LINES: Record<Step, string> = {
   browser: 'Khoan đã. Trong Facebook hay Zalo, tắt màn hình là nhạc im. Bấm ⋯ ở góc, chọn Mở bằng trình duyệt rồi hãy vào.',
 }
 
-// Lời thư đồng hiện dần; chạm vào là hiện hết. Phần chưa hiện vẫn giữ chỗ để khung không nhảy.
+// Lời thị nữ hiện dần; chạm vào là hiện hết. Phần chưa hiện vẫn giữ chỗ để khung không nhảy.
 function Say({ text, onTalk }: { text: string; onTalk: (talking: boolean) => void }) {
   const still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
   const [n, setN] = useState(still ? text.length : 0)
@@ -105,7 +105,7 @@ export function AuthForm({ onDone }: { onDone: (u: User) => void }) {
     return run(e, async () => enter(await api.register({ username, display_name: display, password, invite: invite.trim().toUpperCase() })))
   }
 
-  // Báo lỗi cũng là lời thư đồng nói, nằm trong bong bóng.
+  // Báo lỗi cũng là lời thị nữ nói, nằm trong bong bóng.
   const line = open ? 'Mời vào, tiên sinh đang đợi.' : error || LINES[step]
   const back = <button type="button" className="back-link" onClick={() => go(step === 'register' || step === 'stranger' || (step === 'browser' && then === 'register') ? 'letter' : 'ask')}>Quay lại</button>
 
@@ -116,7 +116,7 @@ export function AuthForm({ onDone }: { onDone: (u: User) => void }) {
         <h1 className="gate-logo"><Logo /></h1>
         <div className="actor">
           <div className="bubble" data-bad={!open && error ? '' : undefined} key={line}>
-            <span className="speaker">Thư đồng</span>
+            <span className="speaker">Thị nữ</span>
             <Say text={line} onTalk={setTalking} />
           </div>
           <Attendant talking={talking} />
