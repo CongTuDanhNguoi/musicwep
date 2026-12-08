@@ -190,7 +190,8 @@ function BgmView() {
   const [error, setError] = useState('')
   if (loadError) return <p className="error" role="alert">{loadError}</p>
   if (!data) return null
-  const [chosen, tracks] = data
+  const [chosen, all] = data
+  const tracks = all.filter((t) => t.visibility === 'members')
   const pick = async (slot: BgmSlot, id: number) => {
     try {
       await api.setBgm(slot, id)
@@ -201,14 +202,13 @@ function BgmView() {
   }
   return (
     <div className="bgm-set">
-      <p className="muted">Chọn trong các bài đã đăng; bài sẽ lặp lại mãi. Bài của màn mở đầu thì người chưa đăng nhập cũng nghe được.</p>
+      <p className="muted">Chọn trong các bài công khai; bài sẽ lặp lại mãi. Bài của màn mở đầu thì người chưa đăng nhập cũng nghe được.</p>
       {error && <p className="error" role="alert">{error}</p>}
       {BGM_PARTS.map(([slot, label]) => (
         <label key={slot}>
           {label}
           <select value={chosen[slot]} onChange={(e) => void pick(slot, Number(e.target.value))}>
             <option value={0}>Không có nhạc</option>
-            {chosen[slot] !== 0 && !tracks.some((t) => t.id === chosen[slot]) && <option value={chosen[slot]}>Bài riêng tư của quản trị khác</option>}
             {tracks.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}
           </select>
         </label>

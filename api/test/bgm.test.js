@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { createApp } from '../src/app.js'
+import { canBeBgm, slotStore } from '../src/routes/bgm.js'
 
 test('nhạc nền: người lạ chỉ chạm được phần màn mở đầu, không đổi được bài', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'bgm-'))
@@ -20,4 +21,22 @@ test('nhạc nền: người lạ chỉ chạm được phần màn mở đầu,
   assert.equal(await status('/bgm/khac'), 404)
   const put = { method: 'PUT', headers: { 'X-Requested-With': 'fetch', 'Content-Type': 'application/json' }, body: '{"track_id":1}' }
   assert.equal(await status('/admin/bgm/gate', put), 401)
+})
+
+test('bài nào được làm nhạc nền', () => {
+  const ok = { kind: 'music', visibility: 'members', deleted_at: null, hidden_by_admin: 0 }
+  assert.equal(canBeBgm(ok), true)
+  assert.equal(canBeBgm({ ...ok, visibility: 'private' }), false)
+  assert.equal(canBeBgm({ ...ok, hidden_by_admin: 1 }), false)
+  assert.equal(canBeBgm({ ...ok, deleted_at: '2026-12-08' }), false)
+  assert.equal(canBeBgm({ ...ok, kind: 'audio' }), false)
+  assert.equal(canBeBgm(null), false)
+})
+
+test('đổi nhiều phần cùng lúc không mất lựa chọn nào', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'bgm-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const store = slotStore(join(dir, 'bgm.json'))
+  await Promise.all([store.save('gate', 1), store.save('home', 2), store.save('study', 3)])
+  assert.deepEqual(await store.read(), { gate: 1, home: 2, study: 3 })
 })
