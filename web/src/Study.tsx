@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react'
 import { api, bookCoverUrl, errorText, uploadTrack, youtubeCover, type BookDetail, type BookSummary, type Genre, type Track } from './api'
+import { attachChapter, dropChapter } from './chapters'
 import { Sheet, useUi } from './Dialogs'
 import { fmt } from './format'
 import { Icon } from './Icons'
@@ -398,7 +399,7 @@ function BookView({ id, genres, onBack, onPlay }: { id: number; genres: Genre[];
     const ok = await confirm({ title: 'Xóa chương này?', body: 'Xóa cả file âm thanh. Không khôi phục được.', ok: 'Xóa chương', danger: true })
     if (!ok) return
     await run(async () => {
-      await api.setPlaylistTracks(id, detail.items.filter((it) => it.id !== itemId).map((it) => it.id))
+      await dropChapter(api, id, itemId)
       if (available) await api.remove(itemId)
     }, 'Đã xóa chương.')
   }
@@ -495,11 +496,11 @@ function ChapterUpload({ book, onAdded }: { book: BookDetail; onAdded: () => Pro
     e.preventDefault()
     if (!files.length || !rights || state) return
     let done = 0
-    let loose = 0 // file đã tải nhưng chưa gắn được vào sách
+    let unsynced = 0
     try {
       for (const file of files) {
         setState({ n: done + 1, total: files.length, pct: 0 })
-        // Đọc lại sách mỗi chương: trong lúc tải có thể đã xóa chương hoặc đổi công khai/riêng tư.
+        // Đọc lại sách mỗi chương: trong lúc tải có thể đã đổi công khai/riêng tư.
         const before = await api.book(book.id)
         const f = new FormData()
         f.set('title', file.name.replace(AUDIO_EXT, '').slice(0, 120).trim() || `Chương ${before.items.length + 1}`)
@@ -508,17 +509,13 @@ function ChapterUpload({ book, onAdded }: { book: BookDetail; onAdded: () => Pro
         f.set('rights', '1')
         f.set('audio', file)
         const up = await uploadTrack(f, (pct) => setState({ n: done + 1, total: files.length, pct })).promise
-        loose = up.id
-        const now = await api.book(book.id)
-        await api.setPlaylistTracks(book.id, [...now.items.map((it) => it.id), up.id])
-        loose = 0
+        if (!(await attachChapter(api, book.id, up.id, before.visibility))) unsynced++
         done++
       }
-      toast(`Đã thêm ${done} chương.`)
+      toast(unsynced ? `Đã thêm ${done} chương, nhưng ${unsynced} chương chưa đổi được công khai/riêng tư. Hãy bật rồi tắt lại nút Công khai.` : `Đã thêm ${done} chương.`)
       setFiles([])
       setRights(false)
     } catch (err) {
-      if (loose) await api.remove(loose).catch(() => {})
       toast(`${errorText(err)} Đã thêm ${done}/${files.length} chương.`)
       setFiles(files.slice(done)) // còn lại để bấm tải tiếp
     } finally {

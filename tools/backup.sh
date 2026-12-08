@@ -12,15 +12,18 @@ mkdir -p "$OUT"
 
 # Mật khẩu qua file tạm thay vì dòng lệnh, để không lộ trong danh sách tiến trình.
 CNF="$(mktemp)"
-trap 'rm -f "$CNF" "$OUT"/.part-*' EXIT
+# Tên file tạm riêng cho từng lần chạy, để chạy tay trùng giờ cron không ghi đè nhau.
+PART="$OUT/.part-$STAMP-$$"
+trap 'rm -f "$CNF" "$PART"-*' EXIT
 printf '[client]\nuser=%s\npassword=%s\nhost=%s\n' "${DB_USER:?}" "${DB_PASS:?}" "$DB_HOST" > "$CNF"
 
 # Ghi ra file .part rồi mới đổi tên: lỗi thì script dừng ở đây, không có bản hỏng và không xóa bản cũ.
-mysqldump --defaults-extra-file="$CNF" --single-transaction "${DB_NAME:?}" | gzip > "$OUT/.part-db"
+mysqldump --defaults-extra-file="$CNF" --single-transaction "${DB_NAME:?}" | gzip > "$PART-db"
 mkdir -p "$STORAGE_DIR/audio" "$STORAGE_DIR/covers" "$STORAGE_DIR/avatars"
-tar -czf "$OUT/.part-files" -C "$STORAGE_DIR" audio covers avatars
-mv "$OUT/.part-db" "$OUT/db-$STAMP.sql.gz"
-mv "$OUT/.part-files" "$OUT/files-$STAMP.tar.gz"
+# tar trả mã 1 khi có file thay đổi lúc đang nén (có người tải lên): vẫn dùng được. Từ 2 trở lên mới là lỗi.
+tar -czf "$PART-files" -C "$STORAGE_DIR" audio covers avatars || [ $? -eq 1 ]
+mv "$PART-db" "$OUT/db-$STAMP.sql.gz"
+mv "$PART-files" "$OUT/files-$STAMP.tar.gz"
 
 # Giữ 7 bản mới nhất của mỗi loại.
 for prefix in db files; do

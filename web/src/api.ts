@@ -64,6 +64,7 @@ const MESSAGES: Record<string, string> = {
   cannot_change_self: 'Không đổi được quyền của chính mình.',
   cancelled: 'Đã hủy tải lên.',
   not_found: 'Không tìm thấy.',
+  upload_failed: 'Tải lên không được. Ảnh bìa và ảnh đại diện tối đa 15 MB.',
   server_error: 'Máy chủ gặp lỗi. Thử lại sau.',
 }
 

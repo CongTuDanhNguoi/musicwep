@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdtemp, readdir, utimes, writeFile } from 'node:fs/promises'
+import { mkdtemp, readdir, rm, utimes, writeFile } from 'node:fs/promises'
 import http from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -16,7 +16,7 @@ test('ai được xem một bài', () => {
   assert.equal(trackVisible({ ...t, deleted_at: '2026-01-01' }, 1), false)
 })
 
-test('khởi động dọn file tạm cũ; người chưa đăng nhập không ghi được gì xuống đĩa', async () => {
+test('khởi động dọn file tạm cũ; người chưa đăng nhập không ghi được gì xuống đĩa', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'ncp-'))
   const tmp = join(dir, 'tmp')
   const cfg = { secret: 'x'.repeat(40), storageDir: dir, staticDir: dir, diskWarnBytes: 1 }
@@ -26,6 +26,7 @@ test('khởi động dọn file tạm cũ; người chưa đăng nhập không g
   await writeFile(join(tmp, 'moi'), 'a')
   const srv = http.createServer(await createApp(cfg))
   await new Promise((r) => srv.listen(0, r))
+  t.after(async () => { srv.closeAllConnections(); srv.close(); await rm(dir, { recursive: true, force: true }) })
   assert.deepEqual(await readdir(tmp), ['moi'])
   for (const [url, field] of [['/api/me/avatar', 'avatar'], ['/api/books/1/cover', 'cover'], ['/api/tracks/1/cover', 'cover'], ['/api/tracks/upload', 'audio']]) {
     const body = new FormData()
@@ -34,5 +35,4 @@ test('khởi động dọn file tạm cũ; người chưa đăng nhập không g
     assert.equal(r.status, 401, url)
     assert.deepEqual(await readdir(tmp), ['moi'], url)
   }
-  srv.close()
 })
