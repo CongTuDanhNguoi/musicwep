@@ -479,10 +479,15 @@ function ChapterUpload({ book, onAdded }: { book: BookDetail; onAdded: () => Pro
   const [state, setState] = useState<{ n: number; total: number; pct: number } | null>(null)
   const input = useRef<HTMLInputElement>(null)
   const [over, setOver] = useState(false)
+  const send = useRef<HTMLButtonElement>(null)
+  // Danh sách và nút tải nằm dưới ô thả, dễ khuất sau thanh phát: cuộn tới cho thấy.
+  useEffect(() => { if (files.length) send.current?.scrollIntoView({ block: 'center' }) }, [files])
 
   const pick = (list: File[]) => {
     const ok = list.filter((f) => AUDIO_EXT.test(f.name))
-    if (ok.length < list.length) toast(`Bỏ qua ${list.length - ok.length} file: chỉ nhận mp3, m4a, m4b.`)
+    const skipped = list.length - ok.length
+    const note = skipped ? ` Bỏ qua ${skipped} file: chỉ nhận mp3, m4a, m4b.` : ''
+    if (list.length) toast(ok.length ? `Đã nhận ${ok.length} file.${note}` : note.trim())
     setFiles(ok.sort((a, b) => a.name.localeCompare(b.name, 'vi', { numeric: true })))
   }
 
@@ -527,15 +532,15 @@ function ChapterUpload({ book, onAdded }: { book: BookDetail; onAdded: () => Pro
         onDrop={(e) => { e.preventDefault(); setOver(false); if (!state) pick([...e.dataTransfer.files]) }}
       >
         <Icon.Plus />
-        <span>Thêm chương: kéo thả hoặc chọn file</span>
-        <span className="muted">mp3, m4a, m4b. Tên file thành tên chương, xếp theo số.</span>
+        <span aria-live="polite">{files.length ? `✓ Đã chọn ${files.length} file, chưa tải lên` : 'Thêm chương: kéo thả hoặc chọn file'}</span>
+        <span className="muted">{files.length ? 'Tick ô bên dưới rồi bấm Tải. Thả file khác để chọn lại.' : 'mp3, m4a, m4b. Tên file thành tên chương, xếp theo số.'}</span>
         <input ref={input} type="file" multiple accept=".mp3,.m4a,.m4b,audio/mpeg,audio/mp4" disabled={!!state} onChange={(e) => pick([...(e.target.files ?? [])])} />
       </label>
       {files.length > 0 && (
         <>
           <ol className="pending">{files.map((f) => <li key={f.name} className="clamp">{f.name.replace(AUDIO_EXT, '')}</li>)}</ol>
           <label className="inline"><input type="checkbox" checked={rights} onChange={(e) => setRights(e.target.checked)} /> Tôi có quyền đăng các file này</label>
-          <button className="btn primary" disabled={!rights || !!state}>
+          <button ref={send} className="btn primary" disabled={!rights || !!state}>
             {state ? `Đang tải ${state.n}/${state.total} · ${Math.round(state.pct * 100)}%` : `Tải ${files.length} chương`}
           </button>
           {state && <p className="muted">Giữ trang này mở đến khi tải xong.</p>}
