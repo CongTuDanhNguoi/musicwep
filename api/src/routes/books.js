@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import multer from 'multer'
 import { one, query, tx } from '../db.js'
 import { ApiError, requireUser } from '../http.js'
+import { slotStore } from './bgm.js'
 import { purgeTrack, trackPublic, trackVisible } from './tracks.js'
 import { validName } from '../validate.js'
 import { coverError, MAX_IMAGE_BYTES, redrawBookCover, sendRanged } from '../media.js'
@@ -271,6 +272,55 @@ export function registerBookRoutes(router, cfg) {
     )
     const saved = await one('SELECT updated_at FROM book_progress WHERE user_id = ? AND playlist_id = ?', [u.id, id])
     res.json({ ok: true, updated_at: saved.updated_at })
+  })
+
+  // Đoạn đã đánh dấu là của riêng từng người nghe: storage/marks/<người>.json, mỗi sách một danh sách.
+  const marksDir = join(cfg.storageDir, 'marks')
+  const stores = new Map() // giữ một hàng đợi ghi cho mỗi người
+  const marksOf = async (req) => {
+    const u = await requireUser(req)
+    const id = Number(req.params.id)
+    await visibleBook(id, u.id)
+    if (!stores.has(u.id)) stores.set(u.id, slotStore(join(marksDir, `${u.id}.json`)))
+    return { u, id, store: stores.get(u.id) }
+  }
+  const markList = async (store, id) => (await store.read())[id] ?? []
+
+  router.get('/books/:id/marks', async (req, res) => {
+    const { id, store } = await marksOf(req)
+    res.json(await markList(store, id))
+  })
+
+  router.post('/books/:id/marks', async (req, res) => {
+    const { u, id, store } = await marksOf(req)
+    const tid = req.body?.track_id
+    const pos = Number(req.body?.position_sec)
+    if (!Number.isInteger(tid) || tid < 1) throw new ApiError('bad_request', 422)
+    if (!Number.isFinite(pos) || pos < 0 || pos > 86400 * 7) throw new ApiError('bad_request', 422)
+    const inBook = await one('SELECT t.* FROM playlist_tracks pt JOIN tracks t ON t.id = pt.track_id WHERE pt.playlist_id = ? AND pt.track_id = ?', [id, tid])
+    if (!inBook || !trackVisible(inBook, u.id)) throw new ApiError('not_found', 404)
+    const mark = { id: randomBytes(6).readUIntBE(0, 6), track_id: tid, position_sec: Math.floor(pos), note: '' }
+    await fs.mkdir(marksDir, { recursive: true })
+    await store.save(id, (list = []) => [...list, mark])
+    res.json(mark)
+  })
+
+  router.patch('/books/:id/marks/:mark', async (req, res) => {
+    const { id, store } = await marksOf(req)
+    const mid = Number(req.params.mark)
+    const note = String(req.body?.note ?? '').trim()
+    if ([...note].length > 200) throw new ApiError('bad_request', 422)
+    if (!(await markList(store, id)).some((m) => m.id === mid)) throw new ApiError('not_found', 404)
+    await store.save(id, (list = []) => list.map((m) => (m.id === mid ? { ...m, note } : m)))
+    res.json({ ok: true })
+  })
+
+  router.delete('/books/:id/marks/:mark', async (req, res) => {
+    const { id, store } = await marksOf(req)
+    const mid = Number(req.params.mark)
+    if (!(await markList(store, id)).some((m) => m.id === mid)) throw new ApiError('not_found', 404)
+    await store.save(id, (list = []) => list.filter((m) => m.id !== mid))
+    res.json({ ok: true })
   })
 }
 

@@ -658,3 +658,5 @@ dialog.full { position: fixed; inset: 0; width: 100%; height: 100dvh; margin: 0;
 .np-cover:has(img) .cover { height: auto !important; }
 .np-cover .cover img { height: auto; max-height: 46dvh; image-rendering: auto; }
 @media (min-width: 900px) { .np-cover:not(.book):has(img) { width: min(100%, 72dvh); } }
+.marks-title { margin: 16px 0 6px; }
+.mark-time { margin-left: auto; flex: 0 0 auto; }

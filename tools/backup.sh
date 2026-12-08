@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Sao lưu: dump MySQL + nén storage/audio, covers, avatars, bgm và bgm.json, giữ 7 bản mới nhất.
+# Sao lưu: dump MySQL + nén storage/audio, covers, avatars, bgm, marks và bgm.json, giữ 7 bản mới nhất.
 # Chạy tay hoặc bằng cron mỗi đêm, ví dụ: 30 3 * * * /home/uXXXX/nhaccophong/tools/backup.sh
 # Cần đặt biến (hoặc sửa tại đây): DB_HOST DB_NAME DB_USER DB_PASS STORAGE_DIR
 set -euo pipefail
@@ -19,10 +19,10 @@ printf '[client]\nuser=%s\npassword=%s\nhost=%s\n' "${DB_USER:?}" "${DB_PASS:?}"
 
 # Ghi ra file .part rồi mới đổi tên: lỗi thì script dừng ở đây, không có bản hỏng và không xóa bản cũ.
 mysqldump --defaults-extra-file="$CNF" --single-transaction "${DB_NAME:?}" | gzip > "$PART-db"
-mkdir -p "$STORAGE_DIR/audio" "$STORAGE_DIR/covers" "$STORAGE_DIR/avatars" "$STORAGE_DIR/bgm"
+mkdir -p "$STORAGE_DIR/audio" "$STORAGE_DIR/covers" "$STORAGE_DIR/avatars" "$STORAGE_DIR/bgm" "$STORAGE_DIR/marks"
 # tar trả mã 1 khi có file thay đổi lúc đang nén (có người tải lên): vẫn dùng được. Từ 2 trở lên mới là lỗi.
 BGM=""; [ -f "$STORAGE_DIR/bgm.json" ] && BGM=bgm.json
-tar -czf "$PART-files" -C "$STORAGE_DIR" audio covers avatars bgm $BGM || [ $? -eq 1 ]
+tar -czf "$PART-files" -C "$STORAGE_DIR" audio covers avatars bgm marks $BGM || [ $? -eq 1 ]
 mv "$PART-db" "$OUT/db-$STAMP.sql.gz"
 mv "$PART-files" "$OUT/files-$STAMP.tar.gz"
 

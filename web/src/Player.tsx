@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { api, bookCoverUrl, coverUrl, streamUrl, type Track } from './api'
+import { api, errorText, bookCoverUrl, coverUrl, streamUrl, type Track } from './api'
 import { Sheet, useUi } from './Dialogs'
 import { Icon } from './Icons'
 import type { Repeat } from './queue'
@@ -182,6 +182,13 @@ export function Player(p: Props) {
 
   const progress = dur ? Math.min(1, pos / dur) : 0
   const speed = p.book?.speed ?? 1
+  const mark = () => {
+    if (!p.book || !track || !audio.current) return
+    const at = audio.current.currentTime
+    api.addMark(p.book.id, { track_id: track.id, position_sec: at })
+      .then(() => { toast(`Đã đánh dấu phút ${fmt(at)}.`); window.dispatchEvent(new Event('ncp:marks')) })
+      .catch((e) => toast(errorText(e)))
+  }
   const art = p.book?.cover ? bookCoverUrl(p.book.id, p.book.cover) : undefined // nghe sách thì hiện bìa sách
   const nextSpeed = BOOK_SPEEDS[(BOOK_SPEEDS.indexOf(speed) + 1) % BOOK_SPEEDS.length]
 
@@ -272,6 +279,7 @@ export function Player(p: Props) {
             )}
             <div className="np-extra">
               {p.book && <button className="link" onClick={() => p.onSpeed(nextSpeed)} aria-label={`Tốc độ ${speed} lần, bấm để đổi`}>Tốc độ {speed}×</button>}
+              {p.book && <button className="link" onClick={mark}>Đánh dấu</button>}
               <button className="link" aria-haspopup="dialog" onClick={() => setQueueOpen(true)}>
                 {p.book ? 'Mục lục' : 'Hàng đợi'} ({p.queue.length})
               </button>

@@ -156,6 +156,10 @@ export const api = {
   book: (id: number) => call<BookDetail>('/books/' + id),
   sharedBooks: () => call<BookSummary[]>('/books/shared'),
   setBookVisibility: (id: number, visibility: 'private' | 'members') => call<{ ok: true }>('/books/' + id, json('PATCH', { visibility })),
+  marks: (book: number) => call<Mark[]>(`/books/${book}/marks`),
+  addMark: (book: number, b: { track_id: number; position_sec: number }) => call<Mark>(`/books/${book}/marks`, json('POST', b)),
+  noteMark: (book: number, mark: number, note: string) => call<{ ok: true }>(`/books/${book}/marks/${mark}`, json('PATCH', { note })),
+  removeMark: (book: number, mark: number) => call<{ ok: true }>(`/books/${book}/marks/${mark}`, { method: 'DELETE' }),
   saveBookProgress: (id: number, b: { track_id: number; position_sec: number; speed: number }) =>
     call<{ ok: true; updated_at: string }>(`/books/${id}/progress`, json('PUT', b)),
 }
@@ -169,6 +173,7 @@ export async function youtubeCover(id: string): Promise<File> {
 
 export const streamUrl = (id: number) => `/api/tracks/${id}/stream`
 export const coverUrl = (id: number) => `/api/tracks/${id}/cover`
+export type Mark = { id: number; track_id: number; position_sec: number; note: string }
 export type BgmSlot = 'gate' | 'home' | 'study'
 export const bgmUrl = (slot: BgmSlot, v: number) => `/api/bgm/${slot}?v=${v}`
 export const bookCoverUrl = (id: number, v: number) => `/api/books/${id}/cover?v=${v}`

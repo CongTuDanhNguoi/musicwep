@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react'
-import { api, bookCoverUrl, errorText, uploadTrack, youtubeCover, type BookDetail, type BookSummary, type Genre, type Track } from './api'
+import { api, bookCoverUrl, errorText, uploadTrack, youtubeCover, type BookDetail, type BookSummary, type Genre, type Mark, type Track } from './api'
 import { attachChapter, dropChapter } from './chapters'
 import { Sheet, useUi } from './Dialogs'
 import { fmt } from './format'
@@ -29,13 +29,14 @@ function BookCover({ name, size, image, onSquare }: { name: string; size?: 'smal
 }
 
 // Gọi chung cho mọi nơi có nút "Nghe tiếp": phát cả sách từ chỗ đã dừng, hoặc từ đầu.
-export function startBook(b: BookDetail, onPlay: Props['onPlay'], from?: number) {
+export function startBook(b: BookDetail, onPlay: Props['onPlay'], from?: number, pos?: number) {
   const list = b.items.flatMap((it) => (it.available && it.track ? [it.track] : []))
   if (list.length === 0) return false
   const speed = b.progress?.speed ?? 1
   const at = list.findIndex((t) => t.id === b.progress?.track_id)
   const i = from ?? Math.max(0, at)
-  const resume = b.progress && i === at ? { trackId: b.progress.track_id, pos: b.progress.position_sec } : undefined
+  const resume = pos !== undefined ? { trackId: list[i].id, pos }
+    : b.progress && i === at ? { trackId: b.progress.track_id, pos: b.progress.position_sec } : undefined
   onPlay(list, i, { book: { id: b.id, speed, cover: b.cover_v }, resume })
   return true
 }
@@ -349,6 +350,14 @@ function BookView({ id, genres, onBack, onPlay }: { id: number; genres: Genre[];
   }, [id, toast])
   useEffect(() => { void load() }, [load])
 
+  const [marks, setMarks] = useState<Mark[]>([])
+  const loadMarks = useCallback(() => { api.marks(id).then(setMarks).catch(() => setMarks([])) }, [id])
+  useEffect(() => {
+    loadMarks()
+    window.addEventListener('ncp:marks', loadMarks) // vừa bấm Đánh dấu trong trình phát
+    return () => window.removeEventListener('ncp:marks', loadMarks)
+  }, [loadMarks])
+
   const back = <button className="link back" onClick={onBack}>← Giá sách</button>
   if (!detail) return <section className="paper view study">{back}{failed ? <p>Không mở được sách này.</p> : <Skeleton />}</section>
 
@@ -391,6 +400,27 @@ function BookView({ id, genres, onBack, onPlay }: { id: number; genres: Genre[];
     const ok = await confirm({ title: `Xóa sách "${detail.name}"?`, body: 'Xóa cả file các chương. Không khôi phục được.', ok: 'Xóa sách', danger: true })
     if (!ok) return
     try { await api.deleteBook(id); toast('Đã xóa sách.'); onBack() } catch (e) { toast(errorText(e)) }
+  }
+  // Theo thứ tự chương rồi theo phút; đoạn của chương đã gỡ khỏi sách thì không hiện.
+  const marked = marks
+    .map((m) => ({ ...m, n: detail.items.findIndex((it) => it.id === m.track_id) }))
+    .filter((m) => m.n >= 0)
+    .sort((a, b) => a.n - b.n || a.position_sec - b.position_sec)
+  const playMark = async (m: Mark) => {
+    try {
+      const fresh = await api.book(id)
+      const i = fresh.items.filter((it) => it.available && it.track).findIndex((it) => it.id === m.track_id)
+      if (i < 0) return toast('Chương này không còn nghe được.')
+      startBook(fresh, onPlay, i, m.position_sec)
+    } catch (e) { toast(errorText(e)) }
+  }
+  const editMark = async (m: Mark) => {
+    const note = await prompt({ title: 'Ghi chú cho đoạn này', input: { label: 'Ghi chú', value: m.note }, ok: 'Lưu' })
+    if (note !== null) { await api.noteMark(id, m.id, note).then(loadMarks).catch((e) => toast(errorText(e))) }
+  }
+  const removeMark = async (m: Mark) => {
+    const ok = await confirm({ title: 'Xóa đoạn đã đánh dấu?', body: `Phút ${fmt(m.position_sec)}. Chương vẫn còn nguyên.`, ok: 'Xóa', danger: true })
+    if (ok) await api.removeMark(id, m.id).then(loadMarks).catch((e) => toast(errorText(e)))
   }
   const renameChapter = async (trackId: number, title: string) => {
     const next = await prompt({ title: 'Đổi tên chương', input: { label: 'Tên chương', value: title }, ok: 'Lưu' })
@@ -465,6 +495,25 @@ function BookView({ id, genres, onBack, onPlay }: { id: number; genres: Genre[];
             </li>
           ))}
         </ol>
+      )}
+
+      {marked.length > 0 && (
+        <>
+          <h3 className="marks-title">Đoạn đã đánh dấu</h3>
+          <ul className="chapters">
+            {marked.map((m) => (
+              <li key={m.id} className="chapter">
+                <button className="chapter-play" onClick={() => void playMark(m)}>
+                  <span className="num">{m.n + 1}</span>
+                  <span className="clamp">{m.note || detail.items[m.n].track?.title}</span>
+                  <span className="muted mark-time">{fmt(m.position_sec)}</span>
+                </button>
+                <button className="link" onClick={() => void editMark(m)} aria-label={`Ghi chú đoạn ${fmt(m.position_sec)} chương ${m.n + 1}`}>Ghi chú</button>
+                <button className="ic" onClick={() => void removeMark(m)} aria-label={`Xóa đoạn ${fmt(m.position_sec)} chương ${m.n + 1}`}><Icon.Close /></button>
+              </li>
+            ))}
+          </ul>
+        </>
       )}
 
       {mine ? (

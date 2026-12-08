@@ -20,7 +20,9 @@ export function slotStore(file) {
   let queue = Promise.resolve()
   const save = (slot, value) => {
     const done = queue.then(async () => {
-      await fs.writeFile(`${file}.tmp`, JSON.stringify({ ...(await read()), [slot]: value }))
+      const all = await read()
+      all[slot] = typeof value === 'function' ? value(all[slot]) : value // hàm: tính từ giá trị mới nhất
+      await fs.writeFile(`${file}.tmp`, JSON.stringify(all))
       await fs.rename(`${file}.tmp`, file)
     })
     queue = done.catch(() => {})
