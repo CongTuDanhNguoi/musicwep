@@ -18,8 +18,6 @@ export function Attendant({ talking }: { talking: boolean }) {
           ))}
         </g>
         <path className="mouth" d="M62 49h4v1h-1v2h-2v-2h-1z" fill="#7a1a2c" />
-        {/* cán đèn đưa ra từ hai bàn tay */}
-        <path d="M56 102h-6v-2h-8v-2h-8v-2h-8v-2h-8v-2h-8v-2h-7v-3h8v2h8v2h8v2h8v2h8v2h8v2h6z" fill="#8d6a45" />
         <g className="held">
           <image href={lantern} x="-8" y="89" width="22" height="40" />
         </g>
