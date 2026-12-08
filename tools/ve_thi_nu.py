@@ -239,19 +239,26 @@ STICK, STICK2, STICK3 = (146, 108, 70), (190, 150, 102), (78, 52, 34)
 both([(42, 77), (50, 78), (55, 93), (46, 95), (38, 90)], B2)  # cẳng tay áo, nằm trước lọn tóc
 seg([(41, 76), (50, 78)], B0, 1, True)
 both([(49, 78), (53, 79), (56, 92), (52, 93)], WH, WH3)  # miệng tay áo
-poly([(50, 81), (55, 82), (55, 88), (50, 86)], SKIN, SKIN3)
-poly([(76, 84), (71, 85), (71, 91), (76, 89)], SKIN, SKIN3)
+poly([(51, 82), (54, 82), (54, 87), (51, 86)], SKIN, SKIN3)
 seg([(3, 73), (77, 89)], STICK, 2)
 seg([(3, 72), (52, 83)], STICK2)
 seg([(3, 75), (53, 86)], STICK3)
-def fist(x, y):  # nắm tay nhìn từ phía mu: ngón cái ở trên, ba ngón gập ôm qua cán
-    poly([(x + 2, y), (x + 7, y + 1), (x + 9, y + 3), (x + 9, y + 7), (x + 7, y + 9), (x + 2, y + 8), (x, y + 5), (x, y + 2)], SKIN, SKIN3)
-    for k in (3, 5, 7):
-        seg([(x + 4, y + k), (x + 8, y + k)], SKIN3 if k == 5 else SKIN2)
-    seg([(x + 2, y + 1), (x + 6, y + 2)], (255, 244, 236))
-    seg([(x + 1, y + 5), (x + 3, y + 7)], SKIN2)
-fist(53, 80)
-fist(65, 83)
+FIST = ['..oooo..',  # nắm tay nhìn từ mu: các ngón gập dọc xuống, ôm ngang qua cán
+        '.oHHHHo.',
+        'oHssssso',
+        'ossdssdo',
+        'osodsodo',
+        'osodsodo',
+        '.ooooso.',
+        '..oooo..']
+def fist(x, y):
+    col = {'o': SKIN3, 's': SKIN, 'd': SKIN2, 'H': (255, 244, 236)}
+    for j, row in enumerate(FIST):
+        for i, ch in enumerate(row):
+            if ch != '.':
+                px(x + i, y + j, col[ch])
+fist(53, 81)
+fist(65, 84)
 # ---- khuyên tai ----
 for y in (29, 31, 33):
     px(45, y, SIL, True)
