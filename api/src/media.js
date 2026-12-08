@@ -58,6 +58,14 @@ export async function redrawCover(src, dest) {
     .toFile(dest)
 }
 
+// Bìa sách đúng dáng quyển sách (3:4): giữ trọn ảnh, chỗ trống lấp bằng chính ảnh đó làm mờ và tối đi.
+export async function redrawBookCover(src, dest) {
+  const sharp = await loadSharp()
+  const front = await sharp(src).rotate().resize(600, 800, { fit: 'inside' }).png().toBuffer()
+  const back = await sharp(src).rotate().resize(600, 800, { fit: 'cover' }).blur(24).modulate({ brightness: 0.55 }).png().toBuffer()
+  await sharp(back).composite([{ input: front }]).jpeg({ quality: 85 }).toFile(dest)
+}
+
 // Gửi file có hỗ trợ Range (để tua bài). Chỉ nhận dạng bytes=a-b, bytes=a-, bytes=-n.
 export async function sendRanged(req, res, path, mime, cache) {
   let stat

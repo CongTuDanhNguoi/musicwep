@@ -6,7 +6,7 @@ import { one, query, tx } from '../db.js'
 import { ApiError, requireUser } from '../http.js'
 import { purgeTrack, trackPublic, trackVisible } from './tracks.js'
 import { validName } from '../validate.js'
-import { coverError, MAX_IMAGE_BYTES, redrawCover, sendRanged } from '../media.js'
+import { coverError, MAX_IMAGE_BYTES, redrawBookCover, sendRanged } from '../media.js'
 
 // Thư phòng: thể loại riêng của từng người; sách là danh sách chương có thứ tự.
 // Sách riêng tư chỉ chủ xem được; sách công khai (members) mọi thành viên nghe được, như bài nhạc công khai.
@@ -182,7 +182,7 @@ export function registerBookRoutes(router, cfg) {
         await fs.mkdir(coverDir, { recursive: true })
         // Ghi ra file tạm rồi đổi tên: hỏng giữa chừng thì hình cũ vẫn còn.
         const tmp = join(coverDir, `${randomBytes(8).toString('hex')}.tmp`)
-        await redrawCover(c.path, tmp)
+        await redrawBookCover(c.path, tmp)
         await fs.rename(tmp, coverPath(id))
         await cleanup()
         res.json({ ok: true })
