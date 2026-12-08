@@ -138,7 +138,7 @@ input[type='range'] { width: 100%; min-height: 44px; accent-color: var(--amber);
 .drop:focus-within { outline: 3px solid #7a4d0e; outline-offset: 2px; }
 .drop.over, .cover-pick.over { background: #ead3a0; border-style: solid; }
 .cover-pick { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.cover-prev { border-radius: 4px; object-fit: cover; box-shadow: 0 0 0 1px rgba(232, 165, 72, 0.5); }
+.cover-prev { border-radius: 4px; object-fit: contain; box-shadow: 0 0 0 1px rgba(232, 165, 72, 0.5); }
 .progress { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 10px; }
 .progress progress { width: 100%; height: 8px; accent-color: var(--amber); }
 .inline-form { display: flex; gap: 8px; align-items: flex-end; }
@@ -198,7 +198,9 @@ p, .muted, .error, .notice { text-wrap: pretty; }
 
 .cover { display: inline-block; flex-shrink: 0; overflow: hidden; border-radius: 4px; box-shadow: 0 0 0 1px rgba(232, 165, 72, 0.35); background: #1b2328; line-height: 0; transition: transform 260ms var(--ease-out); }
 .cover img, .cover svg { width: 100%; height: 100%; object-fit: cover; display: block; }
-.cover.book-art img { object-fit: contain; image-rendering: auto; } /* bìa sách: luôn hiện trọn */
+.cover img { object-fit: contain; } /* ảnh bìa luôn đúng tỉ lệ, không cắt */
+.cover.book-art img { image-rendering: auto; }
+.row .cover { width: 80px !important; height: 45px !important; } /* khung 16:9 như ảnh video */
 
 .eq { display: inline-flex; gap: 2px; align-items: flex-end; height: 14px; width: 14px; flex-shrink: 0; }
 .eq i { flex: 1; height: 100%; background: var(--amber); border-radius: 1px; transform-origin: bottom; transform: scaleY(0.3); animation: eq 900ms ease-in-out infinite alternate; animation-play-state: paused; }
@@ -649,3 +651,10 @@ dialog.full { position: fixed; inset: 0; width: 100%; height: 100dvh; margin: 0;
 @keyframes gate-rise { 0% { transform: translate(0, 20px); opacity: 0; } 10% { opacity: 1; } 100% { transform: translate(12px, -110px); opacity: 0; } }
 @keyframes logo-float { to { transform: translateY(-4px); } }
 @media (prefers-reduced-motion: reduce) { .scene.gate[data-open] svg { transform: none; } }
+
+/* Trình phát đầy đủ: khung theo đúng tỉ lệ của ảnh, không dải trống. */
+.np-cover:has(img) { aspect-ratio: auto; }
+.np-cover:not(.book):has(img) { width: min(88vw, 60dvh); }
+.np-cover:has(img) .cover { height: auto !important; }
+.np-cover .cover img { height: auto; max-height: 46dvh; image-rendering: auto; }
+@media (min-width: 900px) { .np-cover:not(.book):has(img) { width: min(100%, 72dvh); } }

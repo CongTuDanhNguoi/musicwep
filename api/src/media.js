@@ -66,6 +66,12 @@ export async function redrawBookCover(src, dest) {
   await sharp(back).composite([{ input: front }]).jpeg({ quality: 85 }).toFile(dest)
 }
 
+// Bìa bài hát giữ nguyên tỉ lệ ảnh gốc, chỉ thu nhỏ; cũng được vẽ lại để bỏ siêu dữ liệu.
+export async function redrawTrackCover(src, dest) {
+  const sharp = await loadSharp()
+  await sharp(src).rotate().resize(800, 800, { fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 85 }).toFile(dest)
+}
+
 // Gửi file có hỗ trợ Range (để tua bài). Chỉ nhận dạng bytes=a-b, bytes=a-, bytes=-n.
 export async function sendRanged(req, res, path, mime, cache) {
   let stat

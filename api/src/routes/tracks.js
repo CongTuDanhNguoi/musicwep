@@ -4,7 +4,7 @@ import { extname, join } from 'node:path'
 import multer from 'multer'
 import { one, query } from '../db.js'
 import { ApiError, requireUser } from '../http.js'
-import { audioError, coverError, MAX_IMAGE_BYTES, redrawCover, sendRanged } from '../media.js'
+import { audioError, coverError, MAX_IMAGE_BYTES, redrawTrackCover, sendRanged } from '../media.js'
 import { validTitle } from '../validate.js'
 
 // Quy tắc xem bài: một chỗ duy nhất. Dùng cho stream, cover, playlist và lịch sử.
@@ -113,7 +113,7 @@ export function registerTrackRoutes(router, cfg) {
           await fs.rename(a.path, join(audioDir, audioName))
           if (c) {
             coverName = `${randomBytes(16).toString('hex')}.jpg`
-            await redrawCover(c.path, join(coverDir, coverName))
+            await redrawTrackCover(c.path, join(coverDir, coverName))
             coverBytes = (await fs.stat(join(coverDir, coverName))).size
           }
           const r = await query(
@@ -166,7 +166,7 @@ export function registerTrackRoutes(router, cfg) {
         const coverDir = join(cfg.storageDir, 'covers')
         await fs.mkdir(coverDir, { recursive: true })
         const name = `${randomBytes(16).toString('hex')}.jpg`
-        await redrawCover(c.path, join(coverDir, name))
+        await redrawTrackCover(c.path, join(coverDir, name))
         const bytes = (await fs.stat(join(coverDir, name))).size
         await query('UPDATE tracks SET cover_name = ?, cover_bytes = ? WHERE id = ?', [name, bytes, t.id])
         if (t.cover_name) await fs.unlink(join(coverDir, t.cover_name)).catch(() => {})

@@ -4,7 +4,7 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import sharp from 'sharp'
-import { redrawBookCover } from '../src/media.js'
+import { redrawBookCover, redrawTrackCover } from '../src/media.js'
 
 test('bìa sách: ảnh ngang 16:9 giữ trọn trong khung 3:4', async (t) => {
   sharp.cache(false) // Windows không xoá được file còn bị giữ
@@ -21,4 +21,14 @@ test('bìa sách: ảnh ngang 16:9 giữ trọn trong khung 3:4', async (t) => {
   assert.ok(at(10, 400)[1] > 200, 'mép trái của ảnh gốc phải còn')
   assert.ok(at(300, 400)[0] > 240, 'ảnh chính giữ nguyên độ sáng')
   assert.ok(at(300, 20)[0] < 180, 'chỗ trống là nền tối')
+})
+
+test('bìa bài hát giữ nguyên tỉ lệ gốc', async (t) => {
+  sharp.cache(false)
+  const dir = await mkdtemp(join(tmpdir(), 'bia-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  await sharp({ create: { width: 1280, height: 720, channels: 3, background: '#ff0000' } }).png().toFile(join(dir, 'a.png'))
+  await redrawTrackCover(join(dir, 'a.png'), join(dir, 'b.jpg'))
+  const m = await sharp(join(dir, 'b.jpg')).metadata()
+  assert.deepEqual([m.width, m.height], [800, 450])
 })
