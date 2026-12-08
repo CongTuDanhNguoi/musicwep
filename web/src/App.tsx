@@ -44,7 +44,7 @@ export function App() {
   const [repeat, setRepeat] = useState<Repeat>('off')
   const [hold, setHold] = useState(false) // hàng đợi vừa khôi phục sau khi tải lại: chưa tự phát
   // Sách đang nghe và id các chương của nó: bài nhạc chen vào hàng đợi vẫn phát như nhạc.
-  const [book, setBook] = useState<{ id: number; speed: number; ids: number[] } | null>(null)
+  const [book, setBook] = useState<{ id: number; speed: number; cover?: number; ids: number[] } | null>(null)
   const [resume, setResume] = useState<{ trackId: number; pos: number } | null>(null) // vị trí cần tua tới khi mở sách
   const [hydrated, setHydrated] = useState(false)
   const [account, setAccount] = useState(false)
@@ -146,7 +146,10 @@ export function App() {
           // Đang nghe sách: lấy lại vị trí trên máy chủ trước khi nạp chương, để nghe tiếp đúng chỗ.
           setBook(saved)
           api.book(saved.id)
-            .then((b) => { if (b.progress) setResume({ trackId: b.progress.track_id, pos: b.progress.position_sec }) })
+            .then((b) => {
+              setBook((cur) => (cur?.id === b.id ? { ...cur, cover: b.cover_v } : cur))
+              if (b.progress) setResume({ trackId: b.progress.track_id, pos: b.progress.position_sec })
+            })
             .catch(() => {})
             .finally(restore)
         }

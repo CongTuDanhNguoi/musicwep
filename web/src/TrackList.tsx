@@ -27,11 +27,11 @@ function DefaultArt({ id }: { id: number }) {
   )
 }
 
-export function Cover({ track, size = 48 }: { track: Pick<Track, 'id' | 'has_cover'>; size?: number | string }) {
+export function Cover({ track, size = 48, image }: { track: Pick<Track, 'id' | 'has_cover'>; size?: number | string; image?: string }) {
   const s = typeof size === 'number' ? size + 'px' : size
   return (
-    <span className="cover" style={{ width: s, height: s }}>
-      {track.has_cover ? <img src={coverUrl(track.id)} alt="" loading="lazy" /> : <DefaultArt id={track.id} />}
+    <span className={image ? 'cover book-art' : 'cover'} style={{ width: s, height: s }}>
+      {image || track.has_cover ? <img src={image ?? coverUrl(track.id)} alt="" loading="lazy" /> : <DefaultArt id={track.id} />}
     </span>
   )
 }

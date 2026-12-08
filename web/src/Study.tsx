@@ -10,7 +10,7 @@ import { youtubeId } from './youtube'
 
 // Thư phòng: sách là danh sách chương có thứ tự, nghe tiếp đúng chỗ đã dừng.
 // Sách công khai thì mọi thành viên nghe được, giống bài nhạc công khai.
-export type PlayOpts = { book?: { id: number; speed: number }; resume?: { trackId: number; pos: number }; hold?: boolean }
+export type PlayOpts = { book?: { id: number; speed: number; cover?: number }; resume?: { trackId: number; pos: number }; hold?: boolean }
 type Props = { onPlay: (list: Track[], i: number, opts: PlayOpts) => void }
 type Filter = 'all' | 'none' | number
 type Visibility = 'private' | 'members'
@@ -20,10 +20,10 @@ const COVERS = ['#7a2e24', '#2f4a3a', '#2c3d5c', '#6b4a24', '#4b2f4f', '#1f5150'
 const coverColor = (name: string) => COVERS[[...name].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7) % COVERS.length]
 
 // Bìa sách đóng chỉ kiểu cổ: màu theo tên, nhãn giấy ghi tên sách. Có hình bìa thì hình thay nhãn.
-function BookCover({ name, size, image }: { name: string; size?: 'small' | 'big'; image?: string }) {
+function BookCover({ name, size, image, onSquare }: { name: string; size?: 'small' | 'big'; image?: string; onSquare?: (square: boolean) => void }) {
   return (
     <span className={`book-cover ${size ?? ''}`} style={{ '--c': coverColor(name) } as CSSProperties} aria-hidden="true">
-      {image ? <img src={image} alt="" /> : <span className="book-slip">{size === 'small' ? name.trim().charAt(0) : name}</span>}
+      {image ? <img src={image} alt="" onLoad={(e) => onSquare?.(e.currentTarget.naturalWidth === e.currentTarget.naturalHeight)} /> : <span className="book-slip">{size === 'small' ? name.trim().charAt(0) : name}</span>}
     </span>
   )
 }
@@ -36,7 +36,7 @@ export function startBook(b: BookDetail, onPlay: Props['onPlay'], from?: number)
   const at = list.findIndex((t) => t.id === b.progress?.track_id)
   const i = from ?? Math.max(0, at)
   const resume = b.progress && i === at ? { trackId: b.progress.track_id, pos: b.progress.position_sec } : undefined
-  onPlay(list, i, { book: { id: b.id, speed }, resume })
+  onPlay(list, i, { book: { id: b.id, speed, cover: b.cover_v }, resume })
   return true
 }
 
@@ -341,6 +341,7 @@ function NewBook(p: { genres: Genre[]; genreId: number | null; visibility: Visib
 function BookView({ id, genres, onBack, onPlay }: { id: number; genres: Genre[]; onBack: () => void; onPlay: Props['onPlay'] }) {
   const { confirm, prompt, toast } = useUi()
   const [detail, setDetail] = useState<BookDetail | null>(null)
+  const [square, setSquare] = useState(false) // bìa lưu từ trước còn vuông, đã bị cắt
   const [failed, setFailed] = useState(false)
 
   const load = useCallback(async () => {
@@ -408,7 +409,7 @@ function BookView({ id, genres, onBack, onPlay }: { id: number; genres: Genre[];
     <section className="paper view study book-view" aria-label={detail.name}>
       {back}
       <div className="book-head">
-        <BookCover name={detail.name} size="big" image={detail.cover_v ? bookCoverUrl(detail.id, detail.cover_v) : undefined} />
+        <BookCover name={detail.name} size="big" image={detail.cover_v ? bookCoverUrl(detail.id, detail.cover_v) : undefined} onSquare={setSquare} />
         <div className="meta">
           <h2>{detail.name}</h2>
           <p className="muted">{mine ? 'Sách của tôi' : `Người đăng: ${detail.owner_name}`} · {detail.items.length} chương</p>
@@ -443,7 +444,8 @@ function BookView({ id, genres, onBack, onPlay }: { id: number; genres: Genre[];
           <button className="link danger" onClick={removeBook}>Xóa sách</button>
         </div>
       )}
-      {mine && (
+      {/* bìa đã chọn lúc tạo sách thì không hỏi lại; chỉ còn cho sách chưa có bìa hoặc bìa cũ bị cắt vuông */}
+      {mine && (!detail.cover_v || square) && (
         <div className="book-link">
           <YoutubeCover key={id} label="Dán link YouTube để lấy ảnh bìa của video" onCover={(file) => { if (file) void run(() => api.setBookCover(id, file), 'Đã đổi bìa sách.') }} />
         </div>

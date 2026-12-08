@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { api, coverUrl, streamUrl, type Track } from './api'
+import { api, bookCoverUrl, coverUrl, streamUrl, type Track } from './api'
 import { Sheet, useUi } from './Dialogs'
 import { Icon } from './Icons'
 import type { Repeat } from './queue'
@@ -32,7 +32,7 @@ type Props = {
   onShuffle: () => void
   onRepeat: () => void
   // Chế độ sách (Thư phòng): tốc độ, vị trí nghe dở cần tua tới khi mở sách, và lưu tiến độ.
-  book: { id: number; speed: number } | null
+  book: { id: number; speed: number; cover?: number } | null
   resume: { trackId: number; pos: number } | null
   onProgress: (trackId: number, pos: number) => void
   onSpeed: (s: number) => void
@@ -95,7 +95,7 @@ export function Player(p: Props) {
       navigator.mediaSession.metadata = new MediaMetadata({
         title: track.title,
         artist: track.owner_name,
-        artwork: track.has_cover ? [{ src: coverUrl(track.id), sizes: '600x600', type: 'image/jpeg' }] : [],
+        artwork: latest.current.book?.cover ? [{ src: bookCoverUrl(latest.current.book.id, latest.current.book.cover), sizes: '600x800', type: 'image/jpeg' }] : track.has_cover ? [{ src: coverUrl(track.id), sizes: '600x600', type: 'image/jpeg' }] : [],
       })
       const ms = navigator.mediaSession
       ms.setActionHandler('play', () => void a.play())
@@ -182,6 +182,7 @@ export function Player(p: Props) {
 
   const progress = dur ? Math.min(1, pos / dur) : 0
   const speed = p.book?.speed ?? 1
+  const art = p.book?.cover ? bookCoverUrl(p.book.id, p.book.cover) : undefined // nghe sách thì hiện bìa sách
   const nextSpeed = BOOK_SPEEDS[(BOOK_SPEEDS.indexOf(speed) + 1) % BOOK_SPEEDS.length]
 
   return (
@@ -208,7 +209,7 @@ export function Player(p: Props) {
       {track && (
         <div className="mini">
           <button className="mini-open" onClick={() => setOpen(true)} aria-label={`Mở trình phát: ${track.title}`}>
-            <Cover track={track} size={44} />
+            <Cover track={track} size={44} image={art} />
             <span className="meta">
               <span className="name"><span className="clamp">{track.title}</span></span>
               <span className="muted clamp">{track.owner_name}</span>
@@ -236,7 +237,7 @@ export function Player(p: Props) {
               <span>{p.book ? 'Đang nghe sách' : 'Đang phát'}</span>
               <span className="np-spacer" />
             </header>
-            <div className="np-cover"><Cover track={track} size="100%" /></div>
+            <div className={art ? 'np-cover book' : 'np-cover'}><Cover track={track} size="100%" image={art} /></div>
             <div className="np-info">
               <h2 className="np-title">{track.title}</h2>
               <p className="muted">{track.owner_name}</p>
