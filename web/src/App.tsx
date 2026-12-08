@@ -1,3 +1,4 @@
+import { inAppBrowser } from './format'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, avatarUrl, errorText, type Track, type User } from './api'
 import { Admin } from './Admin'
@@ -240,6 +241,10 @@ export function App() {
             <Avatar key={avatarUrl(user.id, avatarV)} name={user.display_name} src={avatarUrl(user.id, avatarV)} className="avatar-img" />
           </button>
         </header>
+
+        {current && inAppBrowser(navigator.userAgent) && (
+          <p className="paper inapp" role="note">Trình duyệt trong Facebook, Messenger hay Zalo sẽ ngừng nhạc khi tắt màn hình. Bấm ⋯ rồi chọn "Mở bằng trình duyệt" (Chrome hoặc Safari) để nghe trong nền.</p>
+        )}
 
         <main className="main" id="main" key={tab + sub + libKind + hisKind} tabIndex={-1}>
           {tab !== 'study' && tab !== 'admin' && <PageScene kind={tab} title={tab === 'history' ? 'Lịch sử nghe' : TITLES[tab]} />}
