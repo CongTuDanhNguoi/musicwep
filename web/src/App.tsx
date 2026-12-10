@@ -1,13 +1,14 @@
 import { inAppBrowser } from './format'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api, avatarUrl, errorText, type Track, type User } from './api'
-import { Admin } from './Admin'
+// Hai phần ít dùng: tải khi cần, không nằm trong gói tải lần đầu.
+const Admin = lazy(() => import('./Admin').then((m) => ({ default: m.Admin })))
+const ChangePassword = lazy(() => import('./ChangePassword').then((m) => ({ default: m.ChangePassword })))
 import { Bgm } from './Bgm'
 import { setBgmOff, useBgmOff } from './bgmPref'
 import { AuthForm } from './AuthForm'
 import { Avatar } from './Avatar'
 import { Background } from './Background'
-import { ChangePassword } from './ChangePassword'
 import { Logo } from './Brand'
 import { Sheet, useUi } from './Dialogs'
 import { History } from './History'
@@ -18,7 +19,7 @@ import { HouseMark } from './StudyScene'
 import { PageScene } from './Scenes'
 import { QueueCtx } from './QueueCtx'
 import { Player } from './Player'
-import { clearUpNext, emptyQueue, goBack, insertMany, insertNext, jumpTo, nextIndex, nextRepeat, promote, prune, removeAt, reorderManual, startQueue, takeUpNext, type QueueState, type Repeat } from './queue'
+import { clearUpNext, emptyQueue, goBack, insertMany, insertNext, jumpTo, effectiveRepeat, nextIndex, nextRepeat, promote, prune, removeAt, reorderManual, startQueue, takeUpNext, type QueueState, type Repeat } from './queue'
 import { Empty, TrackList } from './TrackList'
 import { UploadForm } from './UploadForm'
 
@@ -126,8 +127,7 @@ export function App() {
   const playingId = queue[index]?.id
   const bookIds = useMemo(() => new Set(book?.ids), [book])
   const activeBook = book && playingId !== undefined && bookIds.has(playingId) ? book : null
-  // Nghe nhạc thì hết danh sách quay lại đầu, không đứng im. Sách thì theo lựa chọn lặp (tắt là dừng ở chương cuối).
-  const effRepeat: Repeat = activeBook || repeat !== 'off' ? repeat : 'all'
+  const effRepeat = effectiveRepeat(repeat, !!activeBook)
   // Lưu vị trí sách: lỗi mạng thì báo một lần cho mỗi đợt lỗi, lần lưu sau sẽ ghi đè.
   const progressWarned = useRef(false)
   const saveProgress = (trackId: number, pos: number) => {
@@ -349,14 +349,14 @@ export function App() {
               }}
             />
           )}
-          {tab === 'admin' && user.is_admin ? <Admin onClose={() => setTab('explore')} /> : null}
+          {tab === 'admin' && user.is_admin ? <Suspense fallback={null}><Admin onClose={() => setTab('explore')} /></Suspense> : null}
         </main>
 
         <Player
           track={current}
           queue={queue}
           index={index}
-          repeat={repeat}
+          repeat={effRepeat}
           shuffle={shuffle}
           canPrev={qs.trail.length > 0 || index > 0}
           canNext={upNext > 0 || nextIndex(queue.length, index, shuffle, effRepeat, () => 0) !== null}
@@ -371,7 +371,7 @@ export function App() {
           hold={hold}
           onPlayed={() => setHold(false)}
           onShuffle={() => setShuffle(!shuffle)}
-          onRepeat={() => setRepeat(nextRepeat(repeat))}
+          onRepeat={() => setRepeat(nextRepeat(effRepeat))}
           book={activeBook}
           resume={resume}
           onProgress={saveProgress}
@@ -431,7 +431,7 @@ export function App() {
           </button>
         </div>
       </Sheet>
-      {changingPassword &&<ChangePassword username={user.username} onClose={() => setChangingPassword(false)} />}
+      {changingPassword && <Suspense fallback={null}><ChangePassword username={user.username} onClose={() => setChangingPassword(false)} /></Suspense>}
       <Bgm slot={tab === 'study' ? 'study' : 'home'} />
     </QueueCtx.Provider>
   )

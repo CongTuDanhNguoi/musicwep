@@ -17,6 +17,9 @@ export const prevIndex = (i: number): number | null => (i > 0 ? i - 1 : null)
 
 export const nextRepeat = (r: Repeat): Repeat => (r === 'off' ? 'all' : r === 'all' ? 'one' : 'off')
 
+// Nghe nhạc thì hết danh sách quay lại đầu, không đứng im. Sách giữ lựa chọn lặp (tắt là dừng ở chương cuối).
+export const effectiveRepeat = (r: Repeat, inBook: boolean): Repeat => (inBook || r !== 'off' ? r : 'all')
+
 // ---- Trạng thái hàng đợi: danh sách đang phát, bài hiện tại, `upNext` bài người dùng tự chèn ngay sau bài hiện tại,
 // và `trail` là vệt các bài đã nghe (để "Bài trước" quay lại đúng bài vừa nghe, kể cả khi xáo trộn). ----
 type Item = { id: number }

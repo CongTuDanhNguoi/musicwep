@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { nextIndex, nextRepeat, prevIndex } from './queue'
+import { effectiveRepeat, nextIndex, nextRepeat, prevIndex } from './queue'
 
 describe('hàng đợi', () => {
   it('đi tuần tự', () => expect(nextIndex(3, 0, false, 'off')).toBe(1))
@@ -115,5 +115,13 @@ describe('hàng đợi nâng cao', () => {
     const e = insertMany(emptyQueue<{ id: number }>(), [T(7), T(8)], true)
     expect(ids(e)).toEqual([7, 8])
     expect(e.index).toBe(0)
+  })
+})
+
+describe('effectiveRepeat', () => {
+  it('nghe nhạc: tắt lặp vẫn quay lại đầu; sách giữ nguyên lựa chọn', () => {
+    expect(effectiveRepeat('off', false)).toBe('all')
+    expect(effectiveRepeat('one', false)).toBe('one')
+    expect(effectiveRepeat('off', true)).toBe('off')
   })
 })
