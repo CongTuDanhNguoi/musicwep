@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { coverUrl, type Track } from './api'
 import { Icon } from './Icons'
-import hien from './art/bach-cau-hien.webp'
+import thuSinhTrong from './art/thu-sinh-trong.webp'
 import nuiTrang from './art/nui-trang.webp'
 import { useQueue } from './QueueCtx'
 import { RowMenu } from './RowMenu'
@@ -89,7 +89,7 @@ export function TrackList({ title, tracks, loaded, empty, currentId, onPlay, onC
 export function Empty({ title, text, action, onAction }: { title: string; text: string; action?: string; onAction?: () => void }) {
   return (
     <div className="empty">
-      <img src={hien} width="280" height="280" alt="" className="mascot painting" />
+      <img src={thuSinhTrong} width="280" height="280" alt="" className="mascot painting" />
       <p className="empty-title">{title}</p>
       <p className="muted">{text}</p>
       {action && <button className="btn primary" onClick={onAction}>{action}</button>}
