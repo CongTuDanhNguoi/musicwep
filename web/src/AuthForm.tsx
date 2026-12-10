@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { api, errorText, type User } from './api'
 import { inAppBrowser } from './format'
-import gate from './art/cong-vao.jpg'
+import gate from './art/cong-vao-hd.webp'
 
 // Link Facebook của chủ nhà, hiện cho khách chưa có thư mời.
 const FB_LINK = 'https://www.facebook.com/nguyen.vo.thanh.bao'
@@ -109,6 +109,8 @@ export function AuthForm({ onDone }: { onDone: (u: User) => void }) {
     <main className="auth" data-open={open ? '' : undefined}>
       {/* Tranh có sẵn logo, bong bóng, ô nhập vẽ chết; phần thật đặt đè đúng vị trí đó (toạ độ trong styles.css). */}
       <div className="gate-art">
+        <span className="mist" aria-hidden="true" />
+        <span className="petals" aria-hidden="true"><i style={{ left: "58%", animationDelay: "0s", animationDuration: "11s" }} /><i style={{ left: "66%", animationDelay: "2.5s", animationDuration: "13s" }} /><i style={{ left: "74%", animationDelay: "5s", animationDuration: "10s" }} /><i style={{ left: "82%", animationDelay: "1.2s", animationDuration: "14s" }} /><i style={{ left: "88%", animationDelay: "7s", animationDuration: "12s" }} /><i style={{ left: "94%", animationDelay: "3.8s", animationDuration: "11s" }} /><i style={{ left: "62%", animationDelay: "9s", animationDuration: "15s" }} /><i style={{ left: "78%", animationDelay: "6s", animationDuration: "13s" }} /><i style={{ left: "70%", animationDelay: "10.5s", animationDuration: "12s" }} /></span>
         <img src={gate} width="1344" height="756" alt="Thị nữ áo xanh cầm đèn lồng đứng trước cổng Bạch Câu Hiên" />
         <h1 className="gate-logo">Bạch Câu Hiên</h1>
         <div className="bubble" data-bad={!open && error ? '' : undefined} key={line}>

@@ -545,8 +545,19 @@ dialog.full { position: fixed; inset: 0; width: 100%; height: 100dvh; margin: 0;
 
 /* ---------- cổng vào: tranh 1344 x 756, các phần thật đặt theo % để khớp hình vẽ ---------- */
 .auth { position: relative; max-width: none; margin: 0; padding: 0; gap: 0; display: grid; place-items: center; min-height: 100dvh; overflow-x: clip; background: #0e1428; }
-.auth::before { content: ''; position: fixed; inset: -40px; background: url('./art/cong-vao.jpg') center / cover; filter: blur(24px) brightness(0.45); }
+.auth::before { content: ''; position: fixed; inset: -40px; background: url('./art/cong-vao-hd.webp') center / cover; filter: blur(24px) brightness(0.45); }
 .gate-art { position: relative; width: min(100vw, calc(100dvh * 16 / 9)); aspect-ratio: 1344 / 756; container-type: inline-size; }
+.gate-art .mist { position: absolute; left: -10%; right: -10%; top: 58%; height: 22%; pointer-events: none; background: radial-gradient(ellipse at 50% 50%, rgba(214, 226, 236, 0.22), transparent 70%); animation: mist-drift 22s ease-in-out infinite alternate; }
+.gate-art .petals { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.gate-art .petals i { position: absolute; top: -6%; width: 0.7%; height: 0.55%; min-width: 6px; min-height: 5px; border-radius: 70% 0 70% 0; background: radial-gradient(circle at 30% 30%, #ffe3ec, #f2a6bd 70%); box-shadow: 0 0 4px rgba(255, 200, 220, 0.5); opacity: 0; animation: petal-fall linear infinite; will-change: transform, opacity; }
+@keyframes petal-fall {
+  0% { opacity: 0; transform: translate3d(0, 0, 0) rotate(0deg); }
+  10% { opacity: 0.95; }
+  50% { transform: translate3d(-3vw, 45vh, 0) rotate(160deg); }
+  85% { opacity: 0.85; }
+  100% { opacity: 0; transform: translate3d(-7vw, 105vh, 0) rotate(340deg); }
+}
+@keyframes mist-drift { from { transform: translate3d(-2%, 0, 0); } to { transform: translate3d(2%, 0, 0); } }
 .gate-art > img { display: block; width: 100%; height: 100%; transition: transform 1300ms var(--ease-io), filter 1300ms ease-in; }
 .auth[data-open] .gate-art > img { transform: scale(1.12); filter: brightness(1.6); }
 .gate-logo { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); margin: 0; }
@@ -736,7 +747,7 @@ dialog.modal { background: var(--paper); border: 1px solid var(--amber-deep); bo
 
 /* Trang mở đầu cùng bộ khung bo góc. */
 .bubble { border-radius: 12px; }
-.dock { background: rgba(17, 27, 49, 0.92); border: 1px solid var(--frame); border-radius: 14px; }
+.dock { background: #131d33; border: 1px solid var(--frame); border-radius: 14px; }
 .dock input, .choice { border-radius: 8px; }
 .say { font-weight: 600; }
 
@@ -778,5 +789,6 @@ dialog.modal { background: var(--paper); border: 1px solid var(--amber-deep); bo
 .mini { transition: transform 0.3s ease; }
 
 @media (prefers-reduced-motion: reduce) {
+  .gate-art .petals, .gate-art .mist { display: none; }
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }
