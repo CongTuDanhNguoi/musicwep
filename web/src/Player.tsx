@@ -61,6 +61,7 @@ export function Player(p: Props) {
   const [sleepOpen, setSleepOpen] = useState(false)
   const logged = useRef(false) // đã ghi lịch sử cho lần phát này chưa
   const retryAt = useRef(0)
+  const retries = useRef(0) // số lần nạp lại luồng đang lỗi, về 0 khi tiếng đã chạy lại
   const pendingSeek = useRef(0) // vị trí cần tua tới khi tải xong bài (mở sách đang nghe dở)
   const savedAt = useRef(-1) // vị trí lần cuối đã lưu tiến độ sách
   const latest = useRef(p)
@@ -89,6 +90,7 @@ export function Player(p: Props) {
     timer.keepEndFor(track.id)
     logged.current = false
     retryAt.current = 0
+    retries.current = 0
     setPos(0)
     if (!latest.current.hold) a.play().catch(() => setPlaying(false))
     if ('mediaSession' in navigator) {
@@ -179,6 +181,17 @@ export function Player(p: Props) {
     toast('Không phát được bài này.')
     if (p.canNext) setTimeout(() => latest.current.onNext(), 1200)
   }
+  // Luồng lỗi giữa chừng (thường sau khi tua): nạp lại đúng chỗ đang nghe, thử tối đa 3 lần rồi mới báo lỗi.
+  const recover = () => {
+    const a = audio.current
+    if (!a || !track) return
+    if (retries.current >= 3) return failed()
+    retries.current += 1
+    pendingSeek.current = a.currentTime
+    a.src = streamUrl(track.id)
+    a.load()
+    if (playing) void a.play().catch(() => {})
+  }
 
   const progress = dur ? Math.min(1, pos / dur) : 0
   const speed = p.book?.speed ?? 1
@@ -211,7 +224,8 @@ export function Player(p: Props) {
           pendingSeek.current = 0
         }}
         onEnded={ended}
-        onError={() => track && failed()}
+        onPlaying={() => { retries.current = 0 }}
+        onError={recover}
       />
       {track && (
         <div className="mini">

@@ -372,11 +372,12 @@ function BookView({ id, genres, onBack, onPlay }: { id: number; genres: Genre[];
     } catch (e) { toast(errorText(e)) }
   }
   // Mở lại danh sách mới nhất trước khi phát, để vị trí nghe dở không bị cũ.
-  const play = async (itemId?: number) => {
+  // fromStart: "Từ đầu" thì bỏ qua vị trí nghe dở, kể cả khi chương đầu là chương đang dở.
+  const play = async (itemId?: number, fromStart = false) => {
     try {
       const fresh = await api.book(id)
       const list = fresh.items.filter((it) => it.available && it.track)
-      startBook(fresh, onPlay, itemId === undefined ? undefined : Math.max(0, list.findIndex((it) => it.id === itemId)))
+      startBook(fresh, onPlay, itemId === undefined ? undefined : Math.max(0, list.findIndex((it) => it.id === itemId)), fromStart ? 0 : undefined)
       // Tô ngay chương vừa chọn, không đợi lần lưu vị trí đầu tiên.
       const picked = itemId !== undefined && itemId !== fresh.progress?.track_id
       setDetail(picked ? { ...fresh, progress: { track_id: itemId, position_sec: 0, speed: fresh.progress?.speed ?? 1, updated_at: '' } } : fresh)
@@ -402,8 +403,9 @@ function BookView({ id, genres, onBack, onPlay }: { id: number; genres: Genre[];
     try { await api.deleteBook(id); toast('Đã xóa sách.'); onBack() } catch (e) { toast(errorText(e)) }
   }
   // Theo thứ tự chương rồi theo phút; đoạn của chương đã gỡ khỏi sách thì không hiện.
+  const slot = new Map(detail.items.map((it, i) => [it.id, i]))
   const marked = marks
-    .map((m) => ({ ...m, n: detail.items.findIndex((it) => it.id === m.track_id) }))
+    .map((m) => ({ ...m, n: slot.get(m.track_id) ?? -1 }))
     .filter((m) => m.n >= 0)
     .sort((a, b) => a.n - b.n || a.position_sec - b.position_sec)
   const playMark = async (m: Mark) => {
@@ -455,7 +457,7 @@ function BookView({ id, genres, onBack, onPlay }: { id: number; genres: Genre[];
       {playable.length > 0 && (
         <div className="btn-row">
           <button className="btn primary grow" onClick={() => play()}><Icon.Play /> {resumeAt >= 0 ? 'Nghe tiếp' : 'Nghe từ đầu'}</button>
-          {resumeAt >= 0 && <button className="btn" onClick={() => play(playable[0].id)}>Từ đầu</button>}
+          {resumeAt >= 0 && <button className="btn" onClick={() => play(playable[0].id, true)}>Từ đầu</button>}
         </div>
       )}
 

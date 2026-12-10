@@ -100,6 +100,7 @@ function PlaylistView({ id, currentId, onPlay, onBack }: { id: number; currentId
   if (!pl) return <section className="paper view"><Skeleton rows={3} /></section>
 
   const playable = tracksOf(pl.items)
+  const playAt = new Map(playable.map((t, i) => [t, i])) // tra vị trí O(1) thay vì indexOf trong mỗi dòng
 
   // Sửa trên màn hình trước, ghi lên máy chủ sau; lỗi thì tải lại để màn hình khớp với thật.
   const persist = async (items: PlaylistItem[]) => {
@@ -204,7 +205,7 @@ function PlaylistView({ id, currentId, onPlay, onBack }: { id: number; currentId
               }}
             ><Icon.Grip /></button>
             {it.track ? (
-              <TrackRow track={it.track} now={it.id === currentId} onPlay={() => onPlay(playable, playable.indexOf(it.track!))} />
+              <TrackRow track={it.track} now={it.id === currentId} onPlay={() => onPlay(playable, playAt.get(it.track!)!)} />
             ) : (
               <span className="row unavailable"><span className="meta"><span className="name">Bài không còn khả dụng</span></span></span>
             )}

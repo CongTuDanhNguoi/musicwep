@@ -77,11 +77,15 @@ export function registerPlaylistRoutes(router) {
     const ids = [...new Set(raw)]
     if (ids.some((v) => !Number.isInteger(v) || v < 1)) throw new ApiError('bad_request', 422)
 
-    const existing = (await query('SELECT track_id FROM playlist_tracks WHERE playlist_id = ?', [id])).map((r) => Number(r.track_id))
-    for (const tid of ids) {
-      if (existing.includes(tid)) continue
-      const t = await one('SELECT * FROM tracks WHERE id = ?', [tid])
-      if (!t || !trackVisible(t, u.id)) throw new ApiError('not_found', 404)
+    // Chỉ kiểm các bài mới thêm, bằng một truy vấn IN thay vì một truy vấn cho mỗi bài.
+    const existing = new Set((await query('SELECT track_id FROM playlist_tracks WHERE playlist_id = ?', [id])).map((r) => Number(r.track_id)))
+    const fresh = ids.filter((tid) => !existing.has(tid))
+    if (fresh.length) {
+      const found = new Map((await query('SELECT * FROM tracks WHERE id IN (?)', [fresh])).map((t) => [Number(t.id), t]))
+      for (const tid of fresh) {
+        const t = found.get(tid)
+        if (!t || !trackVisible(t, u.id)) throw new ApiError('not_found', 404)
+      }
     }
 
     await tx(async (q) => {

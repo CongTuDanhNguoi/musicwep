@@ -17,6 +17,11 @@ describe('startBook', () => {
     startBook(book({ track_id: 3, position_sec: 40, speed: 1, updated_at: '' }), play, 0)
     expect(play.mock.calls[0][2].resume).toBeUndefined()
   })
+  it('từ đầu sách: bỏ vị trí nghe dở dù chương đầu là chương đang dở', () => {
+    const play = vi.fn()
+    startBook(book({ track_id: 1, position_sec: 40, speed: 1, updated_at: '' }), play, 0, 0)
+    expect(play.mock.calls[0][2].resume).toEqual({ trackId: 1, pos: 0 })
+  })
   it('sách không còn chương nghe được thì không phát', () => {
     const play = vi.fn()
     expect(startBook({ id: 9, items: [], progress: null } as unknown as BookDetail, play)).toBe(false)
