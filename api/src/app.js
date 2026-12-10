@@ -30,6 +30,8 @@ function errorHandler(err, req, res, _next) {
   if (err instanceof ApiError) return res.status(err.status).json({ error: err.code })
   if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'bad_json' })
   if (err.type === 'entity.too.large') return res.status(413).json({ error: 'bad_request' })
+  // Lỗi 4xx của Express (ví dụ file giao diện không có) giữ nguyên mã, không đổi thành 500.
+  if (err.status >= 400 && err.status < 500) return res.status(err.status).json({ error: err.status === 404 ? 'not_found' : 'bad_request' })
   console.error(err)
   res.status(500).json({ error: 'server_error' })
 }
