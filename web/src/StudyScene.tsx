@@ -1,4 +1,5 @@
 import ho from './art/ho-trang.webp'
+import { Lanterns } from './Scenes'
 
 // Nút ở góc trên bên phải: lối vào Thư phòng (khung cắt thuỷ đình trong tranh).
 export function HouseMark() {
@@ -12,6 +13,7 @@ export function HouseMark() {
 export function StudyScene() {
   return (
     <div className="scene study-art">
+      <Lanterns />
       <svg viewBox="520 150 640 320" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
         <image href={ho} width="1344" height="756" />
       </svg>

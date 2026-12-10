@@ -1,9 +1,10 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { api, errorText, type User } from './api'
 import { inAppBrowser } from './format'
-import gate from './art/cong-vao-hd.webp'
-import maidKin from './art/thi-nu-mieng-kin.png'
-import maidMo from './art/thi-nu-mieng-mo.png'
+import gate from './art/nen-khong-nguoi.webp'
+import maidKin from './art/thi-nu-kin-21.png'
+import maidMo from './art/thi-nu-mo-21.png'
+import maidBlink from './art/thi-nu-nham-21.png'
 
 // Link Facebook của chủ nhà, hiện cho khách chưa có thư mời.
 const FB_LINK = 'https://www.facebook.com/nguyen.vo.thanh.bao'
@@ -113,15 +114,11 @@ export function AuthForm({ onDone }: { onDone: (u: User) => void }) {
       <div className="gate-art">
         <span className="mist" aria-hidden="true" />
         <span className="petals" aria-hidden="true"><i style={{ left: "58%", animationDelay: "0s", animationDuration: "11s" }} /><i style={{ left: "66%", animationDelay: "2.5s", animationDuration: "13s" }} /><i style={{ left: "74%", animationDelay: "5s", animationDuration: "10s" }} /><i style={{ left: "82%", animationDelay: "1.2s", animationDuration: "14s" }} /><i style={{ left: "88%", animationDelay: "7s", animationDuration: "12s" }} /><i style={{ left: "94%", animationDelay: "3.8s", animationDuration: "11s" }} /><i style={{ left: "62%", animationDelay: "9s", animationDuration: "15s" }} /><i style={{ left: "78%", animationDelay: "6s", animationDuration: "13s" }} /><i style={{ left: "70%", animationDelay: "10.5s", animationDuration: "12s" }} /></span>
-        <img src={gate} width="1344" height="756" alt="Thị nữ áo xanh cầm đèn lồng đứng trước cổng Bạch Câu Hiên" />
-        {/* Hai lớp thị nữ cùng khung: miệng khép và miệng mở. Lớp miệng mở chỉ hiện khi có câu thoại mới. */}
+        <img src={gate} width="1496" height="640" alt="Thị nữ áo xanh cầm đèn lồng đứng trước cổng Bạch Câu Hiên" />
+        {/* Thị nữ: lớp miệng khép (nền), lớp nhắm mắt chớp định kỳ, hai lớp miệng mở xen kẽ khi có câu thoại mới. */}
         <img className="maid-layer" src={maidKin} alt="" aria-hidden="true" />
+        <img className="maid-layer maid-blink" src={maidBlink} alt="" aria-hidden="true" />
         <img key={line} className="maid-layer maid-open" src={maidMo} alt="" aria-hidden="true" />
-        {/* Mắt chớp vẽ chồng lên mặt trong tranh. */}
-        <span className="face" aria-hidden="true">
-          <i className="lid l" />
-          <i className="lid r" />
-        </span>
         <h1 className="gate-logo">Bạch Câu Hiên</h1>
         <div className="bubble" data-bad={!open && error ? '' : undefined} key={line}>
           <span className="speaker">Thị nữ</span>
