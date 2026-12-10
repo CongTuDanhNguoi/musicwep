@@ -53,6 +53,20 @@ export function App() {
   const [changingPassword, setChangingPassword] = useState(false)
   const [settings, setSettings] = useState(false)
   const [bgmOff] = useBgmOff()
+  // Cài app: Chrome, Edge, Android gửi beforeinstallprompt để bật nút; iPhone không có sự kiện này nên chỉ hiện hướng dẫn.
+  type InstallEvt = Event & { prompt: () => Promise<void> }
+  const [installEvt, setInstallEvt] = useState<InstallEvt | null>(null)
+  useEffect(() => {
+    const onPrompt = (e: Event) => { e.preventDefault(); setInstallEvt(e as InstallEvt) }
+    const onInstalled = () => setInstallEvt(null)
+    window.addEventListener('beforeinstallprompt', onPrompt)
+    window.addEventListener('appinstalled', onInstalled)
+    return () => {
+      window.removeEventListener('beforeinstallprompt', onPrompt)
+      window.removeEventListener('appinstalled', onInstalled)
+    }
+  }, [])
+  const iosHint = /iPhone|iPad|iPod/.test(navigator.userAgent) && !window.matchMedia('(display-mode: standalone)').matches
   const [avatarV, setAvatarV] = useState(0)
   const { toast } = useUi()
   const seq = useRef(0)
@@ -400,6 +414,10 @@ export function App() {
           </label>
           <button className="item link" onClick={() => { setAccount(false); setChangingPassword(true) }}>Đổi mật khẩu</button>
           {user.is_admin ? <button className="item link" onClick={() => { setAccount(false); setTab('admin') }}>Quản trị</button> : null}
+          {installEvt && (
+            <button className="item link" onClick={async () => { await installEvt.prompt().catch(() => {}); setInstallEvt(null) }}>Tải ứng dụng về máy</button>
+          )}
+          {!installEvt && iosHint && <p className="muted">Trên iPhone: bấm nút Chia sẻ, rồi chọn "Thêm vào Màn hình chính".</p>}
           <button className="item link" onClick={() => { setAccount(false); setSettings(true) }}>Cài đặt</button>
           <button className="item danger" onClick={logout}>Đăng xuất</button>
         </div>

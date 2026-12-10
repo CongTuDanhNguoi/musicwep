@@ -10,6 +10,11 @@ import './styles.css'
 import { App } from './App'
 import { UiProvider } from './Dialogs'
 
+// Đăng ký service worker để app cài được về máy. Lỗi thì bỏ qua, app vẫn chạy bình thường.
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => { void navigator.serviceWorker.register('/sw.js').catch(() => {}) })
+}
+
 createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <UiProvider>
