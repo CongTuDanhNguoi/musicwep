@@ -1,8 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { api, errorText, type User } from './api'
-import { useBgmOff } from './bgmPref'
 import { inAppBrowser } from './format'
-import gate from './art/cong-vao.webp'
+import gate from './art/cong-vao.jpg'
 
 // Link Facebook của chủ nhà, hiện cho khách chưa có thư mời.
 const FB_LINK = 'https://www.facebook.com/nguyen.vo.thanh.bao'
@@ -47,7 +46,6 @@ export function AuthForm({ onDone }: { onDone: (u: User) => void }) {
   const [invite, setInvite] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const [bgmOff, setBgmOff] = useBgmOff()
   const [open, setOpen] = useState(false) // đã vào được: mở cổng rồi mới chuyển trang
 
   const enter = async (u: User) => {
@@ -113,7 +111,6 @@ export function AuthForm({ onDone }: { onDone: (u: User) => void }) {
       <div className="gate-art">
         <img src={gate} width="1344" height="756" alt="Thị nữ áo xanh cầm đèn lồng đứng trước cổng Bạch Câu Hiên" />
         <h1 className="gate-logo">Bạch Câu Hiên</h1>
-        <button type="button" className="sound" aria-pressed={!bgmOff} onClick={() => setBgmOff(!bgmOff)}>♫ Nhạc nền: {bgmOff ? 'tắt' : 'bật'}</button>
         <div className="bubble" data-bad={!open && error ? '' : undefined} key={line}>
           <span className="speaker">Thị nữ</span>
           <Say text={line} />
