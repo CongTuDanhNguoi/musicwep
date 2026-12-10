@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { coverUrl, type Track } from './api'
 import { Icon } from './Icons'
 import hien from './art/bach-cau-hien.webp'
-import { MOON, runs } from './Pixel'
+import ho from './art/ho-trang.webp'
 import { useQueue } from './QueueCtx'
 import { RowMenu } from './RowMenu'
 
@@ -13,16 +13,13 @@ export function QuickAdd({ track }: { track: Track }) {
 }
 
 // Ảnh mặc định khi bài không có hình bìa: trăng pixel trên núi. Vị trí trăng đổi theo id.
+// Khung vuông cắt từ tranh hồ trăng: trăng, lầu chính, thuỷ đình, hoa sen, đèn trời, cầu.
+const CROPS = ['385 55 175 175', '670 190 250 250', '100 260 230 230', '985 585 170 170', '770 40 220 220', '985 350 220 220']
+
 function DefaultArt({ id }: { id: number }) {
-  const moonX = [28, 6, 17][id % 3]
   return (
-    <svg viewBox="0 0 40 40" width="100%" height="100%" shapeRendering="crispEdges" aria-hidden="true" focusable="false" preserveAspectRatio="xMidYMid slice">
-      <rect width="40" height="40" fill="#1B2328" />
-      <g transform={`translate(${moonX} 5)`}>
-        {runs(MOON).map((r, i) => <rect key={i} x={r.x} y={r.y} width={r.w} height="1" fill={r.c} />)}
-      </g>
-      <path d="M0 30h4v-3h4v-3h5v3h4v-4h5v4h4v-3h5v3h5v13H0z" fill="#4F5D3A" />
-      <path d="M0 35h6v-2h6v2h7v-3h6v3h7v-2h8v7H0z" fill="#10161A" />
+    <svg viewBox={CROPS[id % CROPS.length]} width="100%" height="100%" aria-hidden="true" focusable="false">
+      <image href={ho} width="1344" height="756" />
     </svg>
   )
 }
