@@ -773,7 +773,7 @@ dialog.modal { background: var(--paper); border: 1px solid var(--amber-deep); bo
 .tracks li:nth-child(n+6) { animation-delay: 200ms; }
 .cover img { transition: transform 0.35s ease; }
 .cover:hover img { transform: scale(1.04); }
-.cover img.pixel { image-rendering: pixelated; }
+
 .resume-card { animation: glow-pulse 3.2s ease-in-out infinite; }
 .mini { transition: transform 0.3s ease; }
 

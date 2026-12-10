@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { coverUrl, type Track } from './api'
 import { Icon } from './Icons'
 import hien from './art/bach-cau-hien.webp'
-import pixelDem from './art/pixel-dem.png'
+import nuiTrang from './art/nui-trang.webp'
 import { useQueue } from './QueueCtx'
 import { RowMenu } from './RowMenu'
 
@@ -12,9 +12,9 @@ export function QuickAdd({ track }: { track: Track }) {
   return <button className="more" onClick={() => enqueue(track)} aria-label={`Thêm "${track.title}" vào hàng đợi`}><Icon.Plus /></button>
 }
 
-// Ảnh mặc định khi bài không có hình bìa: tranh pixel trăng trên núi.
+// Ảnh mặc định khi bài không có hình bìa: tranh trăng trên núi.
 function DefaultArt() {
-  return <img src={pixelDem} width="511" height="517" alt="" loading="lazy" decoding="async" className="pixel" />
+  return <img src={nuiTrang} width="1024" height="1024" alt="" loading="lazy" decoding="async" />
 }
 
 export function Cover({ track, size = 48, image }: { track: Pick<Track, 'id' | 'has_cover'>; size?: number | string; image?: string }) {
