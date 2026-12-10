@@ -792,3 +792,21 @@ dialog.modal { border: 3px solid var(--frame); box-shadow: 8px 8px 0 #05080a; }
   .tracks li:has(> .actions) { flex-wrap: wrap; }
   .tracks li > .actions { width: 100%; justify-content: flex-end; gap: 8px; padding: 0 4px 8px; }
 }
+
+/* ===== Giao diện v4: khối vuông vát góc kiểu pixel, tiêu đề VT323 có gạch hổ phách, nền mực sâu hơn. ===== */
+body { background-color: #090d10; }
+html { background-image: radial-gradient(ellipse at 50% 0%, #1b2a2a 0%, #0b1013 55%, #05080a 100%); }
+.btn, .btn.primary, .btn.danger, .ic.big, .tabs button.on, .mini-open .cover, .np-extra .link {
+  clip-path: polygon(6px 0, calc(100% - 6px) 0, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px), 0 6px);
+}
+.paper h2, .admin-head h2, .pl-head h2, .study h2, .page-title { font-family: 'VT323', monospace; font-weight: 400; font-size: 2.4rem; line-height: 1; letter-spacing: 0.01em; }
+.paper h2::after { content: ''; display: block; width: 56px; height: 4px; margin-top: 6px; background: var(--amber); box-shadow: 8px 0 0 var(--amber-deep); }
+.paper .muted { font-size: 0.85rem; }
+.tracks li.now { background: linear-gradient(90deg, #35280f, #2a2414); }
+.tracks .cover, .row .cover { box-shadow: 0 0 0 2px #05080a, 0 0 0 3px var(--amber-deep); }
+.toast { clip-path: polygon(8px 0, calc(100% - 8px) 0, 100% 8px, 100% calc(100% - 8px), calc(100% - 8px) 100%, 8px 100%, 0 calc(100% - 8px), 0 8px); }
+.mini { background: linear-gradient(180deg, #1f2a2e, #141b1f); }
+.search input::placeholder { color: var(--muted-on-dark); opacity: 0.85; }
+.empty-title { font-size: 2rem; }
+/* Nền body trong suốt để lớp cảnh (.bg, z-index âm) hiện phía sau nội dung. */
+body { background: transparent; }
