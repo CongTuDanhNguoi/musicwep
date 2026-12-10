@@ -546,7 +546,7 @@ dialog.full { position: fixed; inset: 0; width: 100%; height: 100dvh; margin: 0;
 /* ---------- cổng vào: tranh 1344 x 756, các phần thật đặt theo % để khớp hình vẽ ---------- */
 .auth { position: relative; max-width: none; margin: 0; padding: 0; gap: 0; display: grid; place-items: center; min-height: 100dvh; overflow-x: clip; background: #0e1428; }
 .auth::before { content: ''; position: fixed; inset: -40px; background: url('./art/cong-vao-hd.webp') center / cover; filter: blur(24px) brightness(0.45); }
-.gate-art { position: relative; width: max(100vw, calc(100dvh * 16 / 9)); aspect-ratio: 1344 / 756; container-type: inline-size; }
+.gate-art { position: relative; width: min(100vw, calc(100dvh * 16 / 9)); aspect-ratio: 1344 / 756; container-type: inline-size; }
 .gate-art .face { position: absolute; inset: 0; pointer-events: none; }
 .gate-art .lid { position: absolute; top: 42.2%; width: 1.79%; height: 2.91%; background: #f8d9c4; border-bottom: 2px solid #4a3346; border-radius: 0 0 40% 40%; transform: scaleY(0); transform-origin: 50% 0; animation: blink 6s infinite; }
 .gate-art .lid.l { left: 24.03%; }
