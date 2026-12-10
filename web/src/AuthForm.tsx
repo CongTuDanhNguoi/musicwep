@@ -1,9 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { api, errorText, type User } from './api'
-import { Logo } from './Brand'
+import { useBgmOff } from './bgmPref'
 import { inAppBrowser } from './format'
-import { Attendant } from './Attendant'
-import { GateScene } from './GateScene'
+import gate from './art/cong-vao.webp'
 
 // Link Facebook của chủ nhà, hiện cho khách chưa có thư mời.
 const FB_LINK = 'https://www.facebook.com/nguyen.vo.thanh.bao'
@@ -22,11 +21,10 @@ const LINES: Record<Step, string> = {
 }
 
 // Lời thị nữ hiện dần; chạm vào là hiện hết. Phần chưa hiện vẫn giữ chỗ để khung không nhảy.
-function Say({ text, onTalk }: { text: string; onTalk: (talking: boolean) => void }) {
+function Say({ text }: { text: string }) {
   const still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
   const [n, setN] = useState(still ? text.length : 0)
   useEffect(() => setN(still ? text.length : 0), [text, still])
-  useEffect(() => onTalk(n < text.length), [n, text, onTalk])
   useEffect(() => {
     if (n >= text.length) return
     const t = setTimeout(() => setN(n + 1), 28)
@@ -49,7 +47,7 @@ export function AuthForm({ onDone }: { onDone: (u: User) => void }) {
   const [invite, setInvite] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const [talking, setTalking] = useState(false)
+  const [bgmOff, setBgmOff] = useBgmOff()
   const [open, setOpen] = useState(false) // đã vào được: mở cổng rồi mới chuyển trang
 
   const enter = async (u: User) => {
@@ -110,18 +108,16 @@ export function AuthForm({ onDone }: { onDone: (u: User) => void }) {
   const back = <button type="button" className="back-link" onClick={() => go(step === 'register' || step === 'stranger' || (step === 'browser' && then === 'register') ? 'letter' : 'ask')}>Quay lại</button>
 
   return (
-    <main className="auth">
-      <div className="stage">
-        <GateScene ajar={step === 'login' || step === 'register'} open={open} />
-        <h1 className="gate-logo"><Logo /></h1>
-        <div className="actor">
-          <div className="bubble" data-bad={!open && error ? '' : undefined} key={line}>
-            <span className="speaker">Thị nữ</span>
-            <Say text={line} onTalk={setTalking} />
-          </div>
-          <Attendant talking={talking} />
+    <main className="auth" data-open={open ? '' : undefined}>
+      {/* Tranh có sẵn logo, bong bóng, ô nhập vẽ chết; phần thật đặt đè đúng vị trí đó (toạ độ trong styles.css). */}
+      <div className="gate-art">
+        <img src={gate} width="1344" height="756" alt="Thị nữ áo xanh cầm đèn lồng đứng trước cổng Bạch Câu Hiên" />
+        <h1 className="gate-logo">Bạch Câu Hiên</h1>
+        <button type="button" className="sound" aria-pressed={!bgmOff} onClick={() => setBgmOff(!bgmOff)}>♫ Nhạc nền: {bgmOff ? 'tắt' : 'bật'}</button>
+        <div className="bubble" data-bad={!open && error ? '' : undefined} key={line}>
+          <span className="speaker">Thị nữ</span>
+          <Say text={line} />
         </div>
-      </div>
 
       <div className="dock" key={step} {...(open ? { inert: '' } : {})}>
         {step === 'ask' && (
@@ -179,6 +175,7 @@ export function AuthForm({ onDone }: { onDone: (u: User) => void }) {
             {back}
           </form>
         )}
+      </div>
       </div>
     </main>
   )
