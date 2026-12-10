@@ -810,3 +810,6 @@ html { background-image: radial-gradient(ellipse at 50% 0%, #1b2a2a 0%, #0b1013 
 .empty-title { font-size: 2rem; }
 /* Nền body trong suốt để lớp cảnh (.bg, z-index âm) hiện phía sau nội dung. */
 body { background: transparent; }
+
+/* Tranh gốc ở màn trống: ảnh vẽ mịn, đứng yên, có khung đồng. */
+.mascot.painting { width: min(280px, 100%); image-rendering: auto; animation: none; border: 3px solid var(--frame); }
