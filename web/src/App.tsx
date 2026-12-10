@@ -1,5 +1,5 @@
 import { inAppBrowser } from './format'
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { api, avatarUrl, errorText, type Track, type User } from './api'
 // Hai phần ít dùng: tải khi cần, không nằm trong gói tải lần đầu.
 const Admin = lazy(() => import('./Admin').then((m) => ({ default: m.Admin })))
@@ -28,6 +28,7 @@ type Sub = 'tracks' | 'playlists'
 type Kind = 'music' | 'books'
 
 const TABS: [Tab, string][] = [['explore', 'Khám phá'], ['library', 'Thư viện'], ['history', 'Lịch sử'], ['upload', 'Đăng bài']]
+const TAB_ICON: Record<string, () => ReactNode> = { explore: () => <Icon.Explore />, library: () => <Icon.Library />, history: () => <Icon.History />, upload: () => <Icon.Upload /> }
 const TITLES: Record<Tab, string> = { explore: 'Khám phá', library: 'Thư viện', history: 'Lịch sử', upload: 'Đăng bài', study: 'Thư phòng', admin: 'Quản trị' }
 
 export function App() {
@@ -239,7 +240,6 @@ export function App() {
     <>
       <Background />
       <AuthForm onDone={setUser} />
-      <button className="gate-sound" aria-pressed={!bgmOff} onClick={() => setBgmOff(!bgmOff)}>Nhạc nền: {bgmOff ? 'tắt' : 'bật'}</button>
       <Bgm slot="gate" />
     </>
   )
@@ -381,7 +381,8 @@ export function App() {
         <nav className="tabs" aria-label="Điều hướng chính" style={{ ['--i' as string]: Math.max(0, tabIndex) }} data-none={tabIndex < 0 ? '' : undefined}>
           {TABS.map(([k, label]) => (
             <button key={k} className={tab === k ? 'on' : ''} aria-current={tab === k ? 'page' : undefined} onClick={() => setTab(k)}>
-              {label}
+              <span className="tab-ic" aria-hidden="true">{TAB_ICON[k]?.()}</span>
+              <span className="tab-label">{label}</span>
             </button>
           ))}
         </nav>

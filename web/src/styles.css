@@ -289,8 +289,12 @@ p, .muted, .error, .notice { text-wrap: pretty; }
 }
 .tabs::after { content: ''; position: absolute; top: -1px; left: 0; width: 25%; height: 3px; background: var(--amber); transform: translateX(calc(var(--i, 0) * 100%)); transition: transform 240ms var(--ease-io), opacity 160ms; pointer-events: none; }
 .tabs[data-none]::after { opacity: 0; }
-.tabs button { flex: 1; background: none; border: 0; color: var(--muted-on-dark); min-height: 44px; transition: color 160ms; }
+.tabs { background: linear-gradient(180deg, #121a1f, #0a0f12); box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.45); }
+.tabs button { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 6px 0 4px; background: none; border: 0; color: var(--muted-on-dark); min-height: 44px; transition: color 160ms; }
+.tab-ic { display: grid; place-items: center; height: 22px; transition: transform 240ms var(--ease-out); }
+.tab-label { font-size: 0.72rem; letter-spacing: 0.04em; line-height: 1; }
 .tabs button.on { color: var(--amber); font-weight: 600; }
+.tabs button.on .tab-ic { transform: translateY(-2px); filter: drop-shadow(0 0 6px rgba(232, 165, 72, 0.55)); }
 
 /* ---------- hộp thoại ---------- */
 dialog { padding: 0; border: 0; color: inherit; background: transparent; max-width: none; max-height: none; }
@@ -609,10 +613,14 @@ dialog.full { position: fixed; inset: 0; width: 100%; height: 100dvh; margin: 0;
 .dock { display: grid; gap: 10px; width: min(100%, 400px); margin: 0 auto; padding: 14px 16px calc(16px + env(safe-area-inset-bottom)); }
 .dock form { display: grid; gap: 8px; }
 .dock .ask-row { grid-template-columns: 1fr auto; }
-.dock input { background: #fbf3dc; border: 2px solid #8d7a55; min-width: 0; }
+/* 16px: trình duyệt iOS không tự phóng to khi chạm vào ô nhập. */
+.dock input { background: #fbf3dc; border: 2px solid #8d7a55; min-width: 0; font-size: 16px; }
+.dock input:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
 .dock .btn { min-height: 46px; }
+.dock .btn.primary:not(:disabled):hover { background: #e9b458; border-color: #e9b458; }
 .dock .btn:disabled { opacity: 1; background: #b59a6a; border-color: #b59a6a; box-shadow: none; }
-.choice { display: grid; place-items: center; min-height: 46px; padding: 0 14px; background: #3a2a1d; color: #f6ecd3; border: 2px solid #e8a548; box-shadow: 0 3px 0 #10161a; font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; }
+.choice { display: grid; place-items: center; min-height: 46px; padding: 0 14px; background: #3a2a1d; color: #f6ecd3; border: 2px solid #e8a548; box-shadow: 0 3px 0 #10161a; font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; transition: background 160ms ease, transform 80ms ease; }
+.choice:hover { background: #4a3523; }
 .choice::before { content: none; }
 .choice:active { transform: translateY(2px); box-shadow: 0 1px 0 #10161a; }
 .back-link { justify-self: center; min-height: 44px; padding: 0 12px; background: none; border: 0; color: #f6ecd3; font: inherit; text-decoration: underline; cursor: pointer; }
@@ -650,7 +658,11 @@ dialog.full { position: fixed; inset: 0; width: 100%; height: 100dvh; margin: 0;
 @keyframes meteor { 0% { transform: translate(0, 0); opacity: 0; } 3% { opacity: 1; } 10%, 100% { transform: translate(110px, 38px); opacity: 0; } }
 @keyframes gate-rise { 0% { transform: translate(0, 20px); opacity: 0; } 10% { opacity: 1; } 100% { transform: translate(12px, -110px); opacity: 0; } }
 @keyframes logo-float { to { transform: translateY(-4px); } }
-@media (prefers-reduced-motion: reduce) { .scene.gate[data-open] svg { transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .scene.gate[data-open] svg { transform: none; }
+  .dock > *, .bubble, .gate-logo, .attendant .body, .attendant .blink, .scene.gate .crane, .scene.gate .meteor, .scene.gate .firefly, .scene.gate .wing { animation: none; }
+  .scene.gate .door, .scene.gate svg { transition: none; }
+}
 
 /* Trình phát đầy đủ: khung theo đúng tỉ lệ của ảnh, không dải trống. */
 .np-cover:has(img) { aspect-ratio: auto; }
@@ -660,4 +672,123 @@ dialog.full { position: fixed; inset: 0; width: 100%; height: 100dvh; margin: 0;
 @media (min-width: 900px) { .np-cover:not(.book):has(img) { width: min(100%, 72dvh); } }
 .marks-title { margin: 16px 0 6px; }
 .mark-time { margin-left: auto; flex: 0 0 auto; }
-.gate-sound { position: fixed; right: 8px; top: calc(8px + env(safe-area-inset-top)); z-index: 3; min-height: 44px; padding: 0 8px; background: var(--paper); color: var(--ink); border: 1px solid #9c8458; font: inherit; font-size: 0.8rem; cursor: pointer; }
+
+/* ===== Bản nâng cấp v2: khung dính, danh sách có chỉ báo, nút phát và trạng thái rõ hơn ===== */
+:root { --amber-glow: rgba(232, 165, 72, 0.35); }
+
+/* Đầu trang dính, nền mờ, viền pixel dưới: luôn thấy logo và tài khoản khi cuộn. */
+.top {
+  position: sticky; top: 0; z-index: 4; margin: 0 -12px; padding: max(env(safe-area-inset-top), 8px) 12px 8px;
+  background: linear-gradient(180deg, rgba(10, 15, 18, 0.97), rgba(10, 15, 18, 0.82));
+  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  box-shadow: 0 3px 0 #1b2328, 0 4px 0 rgba(232, 165, 72, 0.22);
+}
+.top .logo b { text-shadow: 2px 2px 0 #1b2328; }
+.avatar { box-shadow: 0 0 0 2px #10161a, 0 0 0 4px var(--amber-glow); transition: box-shadow 200ms var(--ease-out); }
+.avatar:hover { box-shadow: 0 0 0 2px #10161a, 0 0 0 4px var(--amber); }
+
+/* Danh sách: dòng đang phát có vạch vàng bên trái, rê chuột có nền ấm nhẹ. */
+.tracks li { position: relative; transition: background 180ms ease; }
+.tracks li:hover { background: rgba(107, 86, 70, 0.07); }
+.tracks li.now::before { content: ''; position: absolute; left: -10px; top: 10px; bottom: 10px; width: 4px; background: var(--amber); box-shadow: 0 0 10px var(--amber-glow); }
+
+/* Nút phát lớn: bóng đặc kiểu pixel và quầng vàng nhẹ. */
+.ic.big { box-shadow: 0 5px 0 #a86f1d, 0 0 0 5px var(--amber-glow); }
+.ic.big:active:not(:disabled) { box-shadow: 0 1px 0 #a86f1d, 0 0 0 5px var(--amber-glow); }
+
+/* Ảnh bìa đang phát: khung kép và bóng đổ rõ. */
+.np-cover .cover { box-shadow: 0 0 0 4px #1b2328, 0 0 0 6px rgba(232, 165, 72, 0.6), 8px 10px 0 rgba(0, 0, 0, 0.45); }
+
+/* Thanh mini: bóng nâng phía trên để tách khỏi nội dung. */
+.mini { box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.45); }
+
+/* Tiêu đề bảng: gạch chân pixel. */
+dialog.sheet .sheet-title { padding-bottom: 8px; border-bottom: 2px solid var(--ink); }
+
+/* Ô tìm kiếm khi có tiêu điểm: viền vàng dày. */
+.search:focus-within { box-shadow: 0 0 0 3px var(--amber-glow); }
+
+/* Trạng thái trống: khung giấy có điểm nhấn. */
+.empty { padding: 22px 8px 12px; }
+.empty .btn.primary { box-shadow: 0 4px 0 #a86f1d, 0 0 0 4px var(--amber-glow); }
+
+@media (hover: none) {
+  .tracks li:hover { background: none; }
+}
+/* v3: nút phụ ở trình phát thành thẻ pixel thay vì link gạch chân. */
+.np-extra .link { text-decoration: none; min-height: 40px; padding: 6px 12px; background: rgba(0, 0, 0, 0.28); border: 2px solid rgba(246, 236, 211, 0.32); box-shadow: 0 3px 0 rgba(0, 0, 0, 0.35); color: var(--paper); font-size: 0.95rem; }
+.np-extra .link:hover { border-color: var(--amber); }
+.np-extra .link[aria-pressed='true'] { border-color: var(--amber); background: rgba(232, 168, 56, 0.16); }
+.np-extra .link:active { transform: translateY(2px); box-shadow: none; }
+.np-extra .link:focus-visible { outline: 3px solid var(--amber-glow); outline-offset: 2px; }
+
+/* ===== Giao diện v3: nền mực có lưới pixel, thẻ lacquer tối khung đồng, nút và thanh điều hướng khối vuông.
+   Bảng màu giữ nguyên (mực, giấy, hổ phách); các quy tắc cũ phía trên được ghi đè tại đây. ===== */
+:root { --lacquer: #151b1f; --lacquer-2: #1d2529; --frame: #8b7850; --amber-deep: #a86f1d; }
+html { background-color: #0b0f12; background-image: linear-gradient(180deg, #070a0d 0%, #0e1417 60%, #142120 100%); }
+body { background-image: radial-gradient(rgba(232, 165, 72, 0.07) 1px, transparent 1px); background-size: 6px 6px; }
+/* Thẻ: lacquer tối, khung đồng hai lớp, không còn hiệu ứng giấy và con dấu. */
+.paper {
+  color: var(--paper); background: linear-gradient(180deg, #222c31, #161c20);
+  border: 2px solid var(--frame); border-radius: 0; outline: none;
+  box-shadow: inset 0 0 0 2px #0b0f12, inset 0 0 0 3px rgba(232, 165, 72, 0.16), 0 6px 0 #05080a;
+  padding: 20px 18px;
+}
+.paper::after { display: none; }
+.paper h2 { color: var(--paper); text-shadow: 2px 2px 0 #05080a; }
+.paper .muted { color: var(--muted-on-dark); }
+.paper button.link { color: var(--paper); }
+.paper button.link.danger { color: #f08a7a; }
+.paper .item { color: var(--paper); border-top-color: rgba(139, 120, 80, 0.35); }
+.paper .item.danger { color: #f08a7a; }
+.paper .more { color: var(--paper); }
+.paper .seg { background: #0f1417; border-color: var(--frame); }
+.paper .seg button { color: var(--paper); }
+.paper .seg button.on { background: var(--amber); color: var(--ink); }
+/* Nút: khối vuông có bóng đặc, nhấn xuống khi bấm. */
+.btn { background: #232c31; color: var(--paper); border: 2px solid var(--frame); box-shadow: 0 4px 0 #05080a; }
+.btn.primary { background: var(--amber); color: var(--ink); border-color: #f6c77a; box-shadow: 0 4px 0 var(--amber-deep), inset 0 2px 0 #f6c77a; }
+.btn.danger { color: #f08a7a; border-color: #9a2a1d; }
+.btn:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 #05080a; }
+.chips button { background: #161c20; color: var(--paper); border-color: var(--frame); }
+.chips button[aria-pressed='true'] { background: var(--amber); color: var(--ink); border-color: #f6c77a; }
+/* Đầu trang và ô tìm: khung tối, viền đồng. */
+.top { background: #0b0f12; box-shadow: 0 3px 0 var(--frame), 0 6px 0 #05080a; }
+.search { background: #0f1417; border: 2px solid var(--frame); border-radius: 0; box-shadow: inset 0 3px 0 #05080a; }
+.search:focus-within { border-color: var(--amber); box-shadow: inset 0 3px 0 #05080a; }
+.seg { background: #0f1417; border: 2px solid var(--frame); }
+/* Danh sách: mỗi bài là một ô riêng; bài đang phát tô vàng và có khung sáng. */
+.tracks { gap: 8px; }
+.tracks li, .tracks li[data-i] { background: var(--lacquer-2); border: 2px solid #2a3439; padding: 6px 10px; }
+.tracks li:hover { background: #263136; }
+.tracks li.now, .tracks li.now[data-i] { background: #2a2414; border-color: var(--amber); box-shadow: inset 0 0 0 1px #0b0f12; }
+.tracks li.now .name { color: var(--amber); }
+.tracks li.now::before { left: -12px; top: -2px; bottom: -2px; width: 4px; }
+.tracks li .more { color: var(--paper); }
+.tracks .grip { color: var(--muted-on-dark); }
+/* Ảnh bìa: khung vuông đồng, không bo. */
+.cover { border-radius: 0; box-shadow: 0 0 0 2px #0b0f12, 0 0 0 4px var(--frame); }
+.np-cover .cover { border-radius: 0; box-shadow: 0 0 0 4px #0b0f12, 0 0 0 6px var(--amber), 10px 12px 0 #05080a; }
+/* Thanh điều hướng: bốn ô, ô đang chọn là khối hổ phách. */
+.tabs { background: #0b0f12; border-top: 3px solid var(--frame); box-shadow: 0 -6px 0 #05080a; }
+.tabs::after { display: none; }
+.tabs button { position: relative; color: var(--muted-on-dark); }
+.tabs button + button::before { content: ''; position: absolute; left: 0; top: 10px; bottom: 10px; width: 2px; background: #23302f; }
+.tabs button.on { background: var(--amber); color: var(--ink); box-shadow: inset 0 -4px 0 var(--amber-deep); }
+.tabs button.on .tab-ic { transform: none; filter: none; }
+.tabs button:hover { color: var(--paper); }
+.tabs button.on:hover { color: var(--ink); }
+/* Thanh mini: khung tối, vạch vàng trên cùng. */
+.mini { background: var(--lacquer-2); border-top: 3px solid var(--amber); box-shadow: 0 -4px 0 #05080a; }
+.mini .muted { color: var(--muted-on-dark); }
+/* Bảng và hộp thoại: giấy sáng giữ độ tương phản, khung đồng. */
+dialog.sheet { border: 3px solid var(--frame); box-shadow: 0 -6px 0 #05080a; }
+dialog.modal { border: 3px solid var(--frame); box-shadow: 8px 8px 0 #05080a; }
+.toast { background: var(--lacquer-2); color: var(--paper); border: 2px solid var(--frame); box-shadow: 4px 4px 0 #05080a; }
+.toast .link { color: var(--amber); }
+.empty-title { color: var(--paper); }
+/* Dòng lịch sử trên điện thoại: ngày giờ và nút Xóa xuống dòng riêng, tên bài không bị ép. */
+@media (max-width: 560px) {
+  .tracks li:has(> .actions) { flex-wrap: wrap; }
+  .tracks li > .actions { width: 100%; justify-content: flex-end; gap: 8px; padding: 0 4px 8px; }
+}
