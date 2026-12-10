@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api, avatarUrl, errorText, type Track, type User } from './api'
 import { Admin } from './Admin'
 import { Bgm } from './Bgm'
+import { setBgmOff, useBgmOff } from './bgmPref'
 import { AuthForm } from './AuthForm'
 import { Avatar } from './Avatar'
 import { Background } from './Background'
@@ -50,6 +51,8 @@ export function App() {
   const [hydrated, setHydrated] = useState(false)
   const [account, setAccount] = useState(false)
   const [changingPassword, setChangingPassword] = useState(false)
+  const [settings, setSettings] = useState(false)
+  const [bgmOff] = useBgmOff()
   const [avatarV, setAvatarV] = useState(0)
   const { toast } = useUi()
   const seq = useRef(0)
@@ -218,7 +221,14 @@ export function App() {
   }
 
   if (!ready) return <><Background /><div className="boot"><Logo big /></div></>
-  if (!user) return <><Background /><AuthForm onDone={setUser} /><Bgm slot="gate" /></>
+  if (!user) return (
+    <>
+      <Background />
+      <AuthForm onDone={setUser} />
+      <button className="gate-sound" aria-pressed={!bgmOff} onClick={() => setBgmOff(!bgmOff)}>Nhạc nền: {bgmOff ? 'tắt' : 'bật'}</button>
+      <Bgm slot="gate" />
+    </>
+  )
 
   const current = queue[index] ?? null
   const currentId = current?.id ?? null
@@ -390,10 +400,20 @@ export function App() {
           </label>
           <button className="item link" onClick={() => { setAccount(false); setChangingPassword(true) }}>Đổi mật khẩu</button>
           {user.is_admin ? <button className="item link" onClick={() => { setAccount(false); setTab('admin') }}>Quản trị</button> : null}
+          <button className="item link" onClick={() => { setAccount(false); setSettings(true) }}>Cài đặt</button>
           <button className="item danger" onClick={logout}>Đăng xuất</button>
         </div>
       </Sheet>
-      {changingPassword && <ChangePassword username={user.username} onClose={() => setChangingPassword(false)} />}
+      <Sheet open={settings} onClose={() => setSettings(false)} title="Cài đặt">
+        <div className="sheet-body">
+          <h3 className="sheet-title">Cài đặt</h3>
+          <button className="item" role="switch" aria-checked={!bgmOff} onClick={() => setBgmOff(!bgmOff)}>
+            Nhạc nền
+            <span className="muted">{bgmOff ? 'Đang tắt' : 'Đang bật'}</span>
+          </button>
+        </div>
+      </Sheet>
+      {changingPassword &&<ChangePassword username={user.username} onClose={() => setChangingPassword(false)} />}
       <Bgm slot={tab === 'study' ? 'study' : 'home'} />
     </QueueCtx.Provider>
   )
