@@ -1,4 +1,4 @@
-# Thư sinh áo trắng: nhỏ nhắn, tóc búi gọn, mắt lạnh, miệng thẳng, cuộn sách trên tay, ôm chú poodle nâu.
+# Thư sinh áo trắng: nhỏ nhắn, tóc búi gọn, mắt lạnh, tóc dài, lụa trắng buộc đầu, đai xanh ngọc, ôm chú poodle nâu.
 # Thay cho tools/ve_bach_cau.py (bản cũ nhân vật ngồi hiên, cười khép hờ). Lưới 120 x 108.
 # Chạy: python tools/ve_thu_sinh.py [thư-mục-xem-thử]
 import math
@@ -10,7 +10,8 @@ LINE = (34, 22, 32)
 HAIR, HAIR2, HAIR3 = (24, 20, 32), (52, 44, 66), (96, 88, 122)
 SKIN, SKIN2, SKIN3 = (250, 226, 208), (232, 192, 176), (204, 150, 140)
 R0, R1, R2, R3 = (150, 146, 162), (194, 190, 200), (226, 223, 228), (250, 248, 246)
-SASH, SASH2 = (44, 46, 66), (86, 88, 116)
+SASH, SASH2 = (168, 214, 206), (206, 236, 230)
+RIBBON = (246, 250, 252)
 DOG0, DOG1, DOG2, DOG3 = (96, 50, 28), (150, 82, 40), (190, 114, 58), (224, 154, 90)
 GOLD, RED = (222, 176, 82), (180, 70, 76)
 PAPER, PAPER2 = (240, 232, 210), (206, 196, 168)
@@ -70,11 +71,14 @@ poly([(50, 22), (50, 12), (60, 8), (71, 10), (72, 18), (68, 15), (60, 14), (54, 
 seg([(60, 10), (54, 16), (51, 24)], HAIR, 2)
 seg([(55, 11), (62, 9), (68, 12)], HAIR3)
 poly([(49, 20), (48, 30), (50, 36), (52, 30), (51, 22)], HAIR)
-# búi tóc cao, trâm vàng, dải buộc đen
+# búi tóc cao, dải lụa trắng buộc đầu, tóc dài xõa hai bên vai
 d.ellipse([56, 1, 68, 11], fill=HAIR)
 seg([(58, 3), (63, 2)], HAIR3)
-seg([(53, 7), (70, 5)], GOLD, 1)
-seg([(58, 10), (66, 10)], SASH2)
+seg([(58, 10), (66, 10)], RIBBON)
+seg([(66, 9), (72, 13), (76, 20)], RIBBON)
+seg([(66, 10), (74, 17), (80, 26)], (214, 222, 228))
+poly([(50, 24), (46, 40), (44, 56), (48, 64), (52, 50), (52, 34)], HAIR)
+poly([(71, 22), (74, 40), (76, 54), (72, 60), (70, 46), (68, 30)], HAIR)
 # ---- tay áo trái đỡ chú chó ----
 poly([(44, 46), (35, 54), (28, 70), (26, 86), (35, 90), (44, 82), (57, 82), (59, 74), (44, 70), (46, 58)], R3, R0)
 poly([(35, 58), (30, 74), (30, 84), (37, 80), (40, 70)], R1)
@@ -122,7 +126,7 @@ for x in (37, 55):
     d.rectangle([x, 63, x + 2, 64], fill=(232, 128, 110))
 poly([(54, 76), (62, 75), (63, 79), (55, 81), (50, 79)], SKIN, SKIN3)
 seg([(52, 78), (56, 78)], SKIN2)
-# ---- tay áo phải cầm cuộn sách ----
+# ---- tay áo phải, bàn tay giơ nhẹ ----
 poly([(76, 44), (86, 52), (92, 66), (98, 64), (92, 52), (98, 66), (96, 80), (84, 86), (76, 76), (80, 62), (74, 54)], R3, R0)
 poly([(82, 62), (92, 68), (95, 78), (86, 83), (80, 74)], R2)
 poly([(86, 70), (97, 56), (101, 62), (96, 80), (86, 84)], R3, R0)
@@ -130,13 +134,6 @@ poly([(90, 72), (96, 64), (95, 78), (89, 81)], R1)
 seg([(97, 56), (101, 62)], SASH, 2)
 poly([(94, 52), (98, 50), (101, 57), (97, 59)], SKIN, SKIN3)
 poly([(90, 46), (95, 47), (98, 51), (95, 53), (90, 50)], SKIN, SKIN3)
-# cuộn sách: tờ giấy giữa hai đầu cuộn, dải đỏ buộc
-d.ellipse([81, 34, 86, 46], fill=PAPER2, outline=LINE)
-d.ellipse([94, 34, 99, 46], fill=PAPER2, outline=LINE)
-poly([(85, 36), (95, 36), (95, 44), (85, 44)], PAPER, LINE)
-seg([(87, 39), (93, 39)], SASH2)
-seg([(87, 42), (93, 42)], SASH2)
-seg([(88, 44), (91, 48)], RED)
 d.outline(LINE)
 here = os.path.dirname(os.path.abspath(__file__))
 d.save(os.path.join(here, '..', 'web', 'src', 'art', 'bach-cau.png'))
