@@ -351,7 +351,11 @@ function BookView({ id, genres, onBack, onPlay }: { id: number; genres: Genre[];
   useEffect(() => { void load() }, [load])
 
   const [marks, setMarks] = useState<Mark[]>([])
-  const loadMarks = useCallback(() => { api.marks(id).then(setMarks).catch(() => setMarks([])) }, [id])
+  const [marksFailed, setMarksFailed] = useState(false)
+  // Lỗi tải thì giữ danh sách cũ và báo, không coi như chưa có đoạn nào.
+  const loadMarks = useCallback(() => {
+    api.marks(id).then((m) => { setMarks(m); setMarksFailed(false) }).catch(() => setMarksFailed(true))
+  }, [id])
   useEffect(() => {
     loadMarks()
     window.addEventListener('ncp:marks', loadMarks) // vừa bấm Đánh dấu trong trình phát
@@ -363,6 +367,10 @@ function BookView({ id, genres, onBack, onPlay }: { id: number; genres: Genre[];
 
   const mine = detail.mine
   const resumeAt = detail.items.findIndex((it) => it.id === detail.progress?.track_id)
+  // Tiến độ cả sách theo thời lượng: các chương trước chương đang nghe cộng phút đã nghe. Chương chưa rõ thời lượng tính là 0.
+  const totalSec = detail.items.reduce((s, it) => s + (it.duration_sec ?? 0), 0)
+  const doneSec = Math.min(totalSec, detail.items.slice(0, Math.max(0, resumeAt)).reduce((s, it) => s + (it.duration_sec ?? 0), 0) + (resumeAt >= 0 ? detail.progress!.position_sec : 0))
+  const unknownLen = detail.items.some((it) => it.available && it.duration_sec === null)
   const playable = detail.items.filter((it) => it.available && it.track)
   const run = async (fn: () => Promise<unknown>, ok?: string) => {
     try {
@@ -451,6 +459,14 @@ function BookView({ id, genres, onBack, onPlay }: { id: number; genres: Genre[];
               <p className="muted">Đang ở chương {resumeAt + 1}, phút {fmt(detail.progress!.position_sec)}</p>
             </>
           )}
+          {totalSec > 0 && (
+            <>
+              <span className="book-bar" role="progressbar" aria-label="Tiến độ cả sách" aria-valuemin={0} aria-valuemax={totalSec} aria-valuenow={doneSec}>
+                <span style={{ transform: `scaleX(${doneSec / totalSec})` }} />
+              </span>
+              <p className="muted">Đã nghe {fmt(doneSec)} / {fmt(totalSec)}{unknownLen ? ' (còn chương chưa rõ thời lượng)' : ''}</p>
+            </>
+          )}
         </div>
       </div>
 
@@ -499,6 +515,9 @@ function BookView({ id, genres, onBack, onPlay }: { id: number; genres: Genre[];
         </ol>
       )}
 
+      {marksFailed && (
+        <p className="muted">Chưa tải được đoạn đã đánh dấu. <button className="link" onClick={loadMarks}>Thử lại</button></p>
+      )}
       {marked.length > 0 && (
         <>
           <h3 className="marks-title">Đoạn đã đánh dấu</h3>

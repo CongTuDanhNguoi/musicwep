@@ -1,5 +1,5 @@
 import { inAppBrowser } from './format'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api, avatarUrl, errorText, type Track, type User } from './api'
 import { Admin } from './Admin'
 import { Bgm } from './Bgm'
@@ -107,11 +107,21 @@ export function App() {
   }
 
   const playingId = queue[index]?.id
-  const activeBook = book && playingId !== undefined && book.ids.includes(playingId) ? book : null
-  // Lưu vị trí sách: lỗi mạng thì bỏ qua, lần lưu sau sẽ ghi đè.
+  const bookIds = useMemo(() => new Set(book?.ids), [book])
+  const activeBook = book && playingId !== undefined && bookIds.has(playingId) ? book : null
+  // Nghe nhạc thì hết danh sách quay lại đầu, không đứng im. Sách thì theo lựa chọn lặp (tắt là dừng ở chương cuối).
+  const effRepeat: Repeat = activeBook || repeat !== 'off' ? repeat : 'all'
+  // Lưu vị trí sách: lỗi mạng thì báo một lần cho mỗi đợt lỗi, lần lưu sau sẽ ghi đè.
+  const progressWarned = useRef(false)
   const saveProgress = (trackId: number, pos: number) => {
     if (!activeBook) return
-    api.saveBookProgress(activeBook.id, { track_id: trackId, position_sec: pos, speed: activeBook.speed }).catch(() => {})
+    api.saveBookProgress(activeBook.id, { track_id: trackId, position_sec: pos, speed: activeBook.speed })
+      .then(() => { progressWarned.current = false })
+      .catch(() => {
+        if (progressWarned.current) return
+        progressWarned.current = true
+        toast('Chưa lưu được vị trí nghe. Sẽ thử lại ở lần lưu tiếp theo.')
+      })
   }
   const setSpeed = (s: number) => setBook((b) => (b ? { ...b, speed: s } : b))
 
@@ -196,7 +206,7 @@ export function App() {
     setHold(false)
     const taken = takeUpNext(qs)
     if (taken) return setQs(taken)
-    const n = nextIndex(queue.length, index, shuffle, repeat)
+    const n = nextIndex(queue.length, index, shuffle, effRepeat)
     if (n !== null) setQs(jumpTo(qs, n))
   }
   const goPrev = () => {
@@ -325,7 +335,7 @@ export function App() {
           repeat={repeat}
           shuffle={shuffle}
           canPrev={qs.trail.length > 0 || index > 0}
-          canNext={upNext > 0 || nextIndex(queue.length, index, shuffle, repeat, () => 0) !== null}
+          canNext={upNext > 0 || nextIndex(queue.length, index, shuffle, effRepeat, () => 0) !== null}
           onPrev={goPrev}
           onNext={goNext}
           upNext={upNext}

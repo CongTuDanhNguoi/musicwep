@@ -20,7 +20,8 @@ export function Bgm({ slot }: { slot: BgmSlot }) {
     if (!me || !id) return
     me.volume = 0.35
     let yielded = [...document.querySelectorAll('audio')].some((a) => a !== me && !a.paused)
-    const start = () => { if (!yielded && !document.hidden) me.play().catch(() => {}) }
+    // Đã phát thì bỏ qua: mỗi lần chạm hay gõ phím không gọi play() lại.
+    const start = () => { if (!yielded && !document.hidden && me.paused) me.play().catch(() => {}) }
     const other = (e: Event) => { if (e.target !== me) { yielded = true; me.pause() } }
     const seen = () => (document.hidden ? me.pause() : start())
     document.addEventListener('play', other, true)

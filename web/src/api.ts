@@ -26,7 +26,7 @@ export type Stats = { users: number; tracks: number; bytes_used: number; warn_by
 export type Genre = { id: number; name: string; count: number }
 export type BookSummary = { id: number; name: string; genre_id: number | null; visibility: 'private' | 'members'; count: number; cover_v?: number; owner_name?: string; progress: { chapter: number; heard_at: string } | null }
 export type BookProgress = { track_id: number; position_sec: number; speed: number; updated_at: string }
-export type BookItem = { id: number; available: boolean; track: Track | null }
+export type BookItem = { id: number; available: boolean; duration_sec: number | null; track: Track | null }
 export type BookDetail = {
   id: number; name: string; genre_id: number | null; visibility: 'private' | 'members'
   owner_name: string; mine: boolean; cover_v?: number; items: BookItem[]; progress: BookProgress | null
