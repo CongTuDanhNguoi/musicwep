@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { coverUrl, type Track } from './api'
 import { Icon } from './Icons'
 import hien from './art/bach-cau-hien.webp'
-import ho from './art/ho-trang.webp'
+import pixelDem from './art/pixel-dem.png'
 import { useQueue } from './QueueCtx'
 import { RowMenu } from './RowMenu'
 
@@ -12,23 +12,16 @@ export function QuickAdd({ track }: { track: Track }) {
   return <button className="more" onClick={() => enqueue(track)} aria-label={`Thêm "${track.title}" vào hàng đợi`}><Icon.Plus /></button>
 }
 
-// Ảnh mặc định khi bài không có hình bìa: trăng pixel trên núi. Vị trí trăng đổi theo id.
-// Khung vuông cắt từ tranh hồ trăng: trăng, lầu chính, thuỷ đình, hoa sen, đèn trời, cầu.
-const CROPS = ['385 55 175 175', '670 190 250 250', '100 260 230 230', '985 585 170 170', '770 40 220 220', '985 350 220 220']
-
-function DefaultArt({ id }: { id: number }) {
-  return (
-    <svg viewBox={CROPS[id % CROPS.length]} width="100%" height="100%" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
-      <image href={ho} width="1344" height="756" />
-    </svg>
-  )
+// Ảnh mặc định khi bài không có hình bìa: tranh pixel trăng trên núi.
+function DefaultArt() {
+  return <img src={pixelDem} width="511" height="517" alt="" loading="lazy" decoding="async" className="pixel" />
 }
 
 export function Cover({ track, size = 48, image }: { track: Pick<Track, 'id' | 'has_cover'>; size?: number | string; image?: string }) {
   const s = typeof size === 'number' ? size + 'px' : size
   return (
     <span className={image ? 'cover book-art' : 'cover'} style={{ width: s, height: s }}>
-      {image || track.has_cover ? <img src={image ?? coverUrl(track.id)} alt="" loading="lazy" /> : <DefaultArt id={track.id} />}
+      {image || track.has_cover ? <img src={image ?? coverUrl(track.id)} alt="" loading="lazy" decoding="async" /> : <DefaultArt />}
     </span>
   )
 }
