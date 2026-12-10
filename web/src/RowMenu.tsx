@@ -57,7 +57,7 @@ export function EditTrackSheet({ track, onClose, onChanged }: { track: Track; on
           </label>
           {cover && <button type="button" className="link" onClick={() => pick(null)}>Bỏ hình mới</button>}
         </div>
-        <button className="primary" onClick={save} disabled={busy}>{busy ? 'Đang lưu…' : 'Lưu'}</button>
+        <button className="btn primary" onClick={save} disabled={busy}>{busy ? 'Đang lưu…' : 'Lưu'}</button>
       </div>
     </Sheet>
   )

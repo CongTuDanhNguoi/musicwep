@@ -127,7 +127,7 @@ function Invites() {
       }}>
         <label className="compact">Số lần dùng<input type="number" min={1} max={100} value={uses} onChange={(e) => setUses(Number(e.target.value))} /></label>
         <label className="compact">Hết hạn sau (ngày, 0 = không)<input type="number" min={0} max={365} value={days} onChange={(e) => setDays(Number(e.target.value))} /></label>
-        <button className="primary">Tạo mã</button>
+        <button className="btn primary">Tạo mã</button>
       </form>
       {fresh && (
         <p className="notice" role="status">

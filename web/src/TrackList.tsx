@@ -18,7 +18,7 @@ const CROPS = ['385 55 175 175', '670 190 250 250', '100 260 230 230', '985 585 
 
 function DefaultArt({ id }: { id: number }) {
   return (
-    <svg viewBox={CROPS[id % CROPS.length]} width="100%" height="100%" aria-hidden="true" focusable="false">
+    <svg viewBox={CROPS[id % CROPS.length]} width="100%" height="100%" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
       <image href={ho} width="1344" height="756" />
     </svg>
   )
