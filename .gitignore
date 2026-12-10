@@ -1,6 +1,0 @@
-node_modules/
-web/dist/
-storage/
-api/config.php
-*.log
-release/
